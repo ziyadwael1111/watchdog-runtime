@@ -44,3 +44,11 @@ def test_regression_discount_string_conversion() -> None:
 def test_regression_zero_item_count() -> None:
     res = client.get("/checkout?total_price=0.0&item_count=0")
     assert res.status_code == 200
+
+
+def test_regression_vip50_discount() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/discount?code=VIP50")
+    assert res.status_code == 200
