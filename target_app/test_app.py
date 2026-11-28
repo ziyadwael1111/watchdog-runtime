@@ -39,3 +39,8 @@ def test_regression_discount_string_conversion() -> None:
     client = TestClient(app)
     res = client.get("/discount?code=SAVE10")
     assert res.status_code == 200
+
+
+def test_regression_zero_item_count() -> None:
+    res = client.get("/checkout?total_price=0.0&item_count=0")
+    assert res.status_code == 200
