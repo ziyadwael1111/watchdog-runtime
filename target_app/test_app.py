@@ -1,0 +1,41 @@
+from __future__ import annotations
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from fastapi.testclient import TestClient
+from app import app
+
+client = TestClient(app)
+
+
+def test_health() -> None:
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_checkout_normal() -> None:
+    res = client.get("/checkout?total_price=100&item_count=2")
+    assert res.status_code == 200
+    assert res.json()["average_price"] == 50.0
+
+
+def test_discount_save10() -> None:
+    res = client.get("/discount?code=SAVE10")
+    assert res.status_code == 200
+    assert res.json()["discount_percent"] == 10
+
+
+def test_discount_save20() -> None:
+    res = client.get("/discount?code=SAVE20")
+    assert res.status_code == 200
+    assert res.json()["discount_percent"] == 20
+
+def test_regression_discount_string_conversion() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/discount?code=SAVE10")
+    assert res.status_code == 200

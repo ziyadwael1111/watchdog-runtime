@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER // Sheffield Flagship</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #fbfbfd;
+      color: #1d1d1f;
+      -webkit-font-smoothing: antialiased;
+    }
+    .glass-nav {
+      background: rgba(251, 251, 253, 0.8);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    .product-card {
+      transition: transform 0.55s var(--ease-apple), box-shadow 0.55s var(--ease-apple);
+    }
+    .product-card:hover {
+      transform: translateY(-6px) scale(1.008);
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.08);
+    }
+    .product-visual {
+      transition: transform 0.7s var(--ease-apple);
+    }
+    .product-card:hover .product-visual {
+      transform: scale(1.04);
+    }
+    .btn-press {
+      transition: transform 0.25s var(--ease-spring), background-color 0.25s ease, opacity 0.2s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.96);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeSlideUp 0.65s var(--ease-apple) forwards;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .status-pulse::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: inherit;
+      animation: pulseRing 2s infinite;
+    }
+    /* Slide-over drawer transitions */
+    #drawer-backdrop {
+      transition: opacity 0.4s var(--ease-apple);
+    }
+    #bag-drawer {
+      transition: transform 0.5s var(--ease-apple);
+    }
+  </style>
+</head>
+<body class="selection:bg-black selection:text-white">
+
+  <!-- Frosted Glass Navigation -->
+  <header class="glass-nav border-b border-black/[0.06] sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-8">
+        <a href="#" class="text-sm font-semibold tracking-tight flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-black inline-block"></span>
+          <span>AETHER</span>
+        </a>
+        <nav class="hidden md:flex items-center gap-6 text-xs text-neutral-500 font-medium">
+          <a href="#catalog" class="hover:text-black transition-colors">Acoustic</a>
+          <a href="#catalog" class="hover:text-black transition-colors">Workstation</a>
+          <a href="#catalog" class="hover:text-black transition-colors">Power</a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="hidden sm:flex items-center gap-2 text-xs text-neutral-500 bg-white/80 border border-black/[0.06] px-3 py-1 rounded-full">
+          <span class="relative flex h-2 w-2">
+            <span id="service-dot" class="status-pulse relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span id="service-label" class="font-medium text-neutral-700">API Operational</span>
+        </div>
+
+        <!-- Manual Bag Trigger -->
+        <button onclick="openBag()" class="btn-press flex items-center gap-2 bg-white hover:bg-neutral-100 border border-black/[0.08] px-3.5 py-1.5 rounded-full text-xs font-medium text-neutral-900 shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-neutral-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+          </svg>
+          <span>Bag</span>
+          <span id="nav-badge" class="bg-black text-white text-[11px] font-semibold px-1.5 py-0.2 rounded-full transition-transform duration-300">1</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Minimalist Editorial Hero -->
+  <section class="max-w-6xl mx-auto px-6 pt-16 pb-14 text-center animate-in">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400 mb-3">Sheffield Design Studio</p>
+    <h1 class="text-4xl md:text-6xl font-semibold tracking-tight text-[#1d1d1f] max-w-3xl mx-auto leading-[1.08]">
+      Precision hardware. Built for zero downtime.
+    </h1>
+    <p class="text-base md:text-lg text-neutral-500 max-w-xl mx-auto mt-4 font-normal leading-relaxed">
+      Engineered industrial objects for modern workspaces. Protected live by WatchDog autonomous runtime recovery.
+    </p>
+  </section>
+
+  <!-- Full-Width Product Catalog -->
+  <main id="catalog" class="max-w-6xl mx-auto px-6 pb-28">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
+
+      <!-- Product 1 -->
+      <article class="product-card bg-white rounded-3xl p-6 border border-black/[0.05] flex flex-col justify-between animate-in" style="animation-delay: 0.05s;">
+        <div>
+          <div class="h-56 rounded-2xl bg-gradient-to-b from-neutral-100 to-neutral-200/70 mb-6 flex items-center justify-center overflow-hidden">
+            <svg class="product-visual w-32 h-32 text-neutral-800" viewBox="0 0 120 120" fill="none">
+              <rect x="28" y="22" width="64" height="76" rx="16" fill="#1d1d1f"/>
+              <circle cx="60" cy="52" r="16" stroke="#f5f5f7" stroke-width="2.5"/>
+              <circle cx="60" cy="52" r="6" fill="#38bdf8"/>
+              <rect x="44" y="80" width="32" height="4" rx="2" fill="#52525b"/>
+            </svg>
+          </div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Acoustic</span>
+              <h2 class="text-lg font-semibold tracking-tight mt-0.5">Aether Studio Monitor</h2>
+            </div>
+            <span class="text-base font-semibold text-neutral-900">£240</span>
+          </div>
+          <p class="text-sm text-neutral-500 mt-2 leading-relaxed">
+            CNC-machined aluminum acoustic enclosure with spatial DSP calibration.
+          </p>
+        </div>
+        <button onclick="addItem('studio-monitor', 'Aether Studio Monitor', 240)" class="btn-press mt-6 w-full py-3 rounded-full bg-[#1d1d1f] text-white text-xs font-medium hover:bg-neutral-800">
+          Add to Bag
+        </button>
+      </article>
+
+      <!-- Product 2 -->
+      <article class="product-card bg-white rounded-3xl p-6 border border-black/[0.05] flex flex-col justify-between animate-in" style="animation-delay: 0.12s;">
+        <div>
+          <div class="h-56 rounded-2xl bg-gradient-to-b from-neutral-100 to-neutral-200/70 mb-6 flex items-center justify-center overflow-hidden">
+            <svg class="product-visual w-36 h-32 text-neutral-800" viewBox="0 0 140 100" fill="none">
+              <rect x="14" y="26" width="112" height="48" rx="10" fill="#1d1d1f"/>
+              <g fill="#e4e4e7">
+                <rect x="24" y="36" width="10" height="8" rx="2"/>
+                <rect x="38" y="36" width="10" height="8" rx="2"/>
+                <rect x="52" y="36" width="10" height="8" rx="2"/>
+                <rect x="66" y="36" width="10" height="8" rx="2"/>
+                <rect x="80" y="36" width="10" height="8" rx="2"/>
+                <rect x="94" y="36" width="22" height="8" rx="2"/>
+                <rect x="24" y="48" width="14" height="8" rx="2"/>
+                <rect x="42" y="48" width="10" height="8" rx="2"/>
+                <rect x="56" y="48" width="10" height="8" rx="2"/>
+                <rect x="70" y="48" width="10" height="8" rx="2"/>
+                <rect x="84" y="48" width="10" height="8" rx="2"/>
+                <rect x="98" y="48" width="18" height="8" rx="2"/>
+                <rect x="36" y="60" width="56" height="7" rx="2"/>
+              </g>
+            </svg>
+          </div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Workstation</span>
+              <h2 class="text-lg font-semibold tracking-tight mt-0.5">Tactile Keydeck Pro</h2>
+            </div>
+            <span class="text-base font-semibold text-neutral-900">£160</span>
+          </div>
+          <p class="text-sm text-neutral-500 mt-2 leading-relaxed">
+            Low-profile anodized mechanical keyboard with hall-effect magnetic switches.
+          </p>
+        </div>
+        <button onclick="addItem('keydeck-pro', 'Tactile Keydeck Pro', 160)" class="btn-press mt-6 w-full py-3 rounded-full bg-[#1d1d1f] text-white text-xs font-medium hover:bg-neutral-800">
+          Add to Bag
+        </button>
+      </article>
+
+      <!-- Product 3 -->
+      <article class="product-card bg-white rounded-3xl p-6 border border-black/[0.05] flex flex-col justify-between animate-in" style="animation-delay: 0.18s;">
+        <div>
+          <div class="h-56 rounded-2xl bg-gradient-to-br from-neutral-900 to-neutral-700 mb-6 flex items-center justify-center overflow-hidden">
+            <svg class="product-visual w-28 h-28" viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="30" stroke="#f5f5f7" stroke-width="2" stroke-opacity="0.3"/>
+              <circle cx="50" cy="50" r="20" stroke="#f5f5f7" stroke-width="3"/>
+              <circle cx="50" cy="50" r="7" fill="#38bdf8"/>
+            </svg>
+          </div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Power</span>
+              <h2 class="text-lg font-semibold tracking-tight mt-0.5">MagDock 140W GaN Hub</h2>
+            </div>
+            <span class="text-base font-semibold text-neutral-900">£95</span>
+          </div>
+          <p class="text-sm text-neutral-500 mt-2 leading-relaxed">
+            Weighted desktop charging puck with braided Thunderbolt 5 telemetry cable.
+          </p>
+        </div>
+        <button onclick="addItem('magdock-140', 'MagDock 140W GaN Hub', 95)" class="btn-press mt-6 w-full py-3 rounded-full bg-[#1d1d1f] text-white text-xs font-medium hover:bg-neutral-800">
+          Add to Bag
+        </button>
+      </article>
+
+    </div>
+  </main>
+
+  <!-- Subtle Floating Toast when adding items while drawer is closed -->
+  <div id="toast" class="fixed bottom-6 right-6 z-30 hidden items-center gap-3 bg-[#1d1d1f] text-white px-4 py-3 rounded-2xl shadow-xl text-xs">
+    <span id="toast-msg">Added to Bag</span>
+    <button onclick="openBag()" class="text-[#38bdf8] font-semibold hover:underline">Open Bag</button>
+  </div>
+
+  <!-- Slide-Over Bag Drawer (Hidden by Default) -->
+  <div id="drawer-backdrop" onclick="closeBag()" class="fixed inset-0 bg-black/30 backdrop-blur-xs z-40 hidden opacity-0"></div>
+
+  <aside id="bag-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 shadow-2xl translate-x-full flex flex-col justify-between overflow-y-auto">
+    <div class="p-7">
+      <!-- Drawer Header -->
+      <div class="flex items-center justify-between pb-5 border-b border-neutral-100">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-semibold tracking-tight">Your Bag</h2>
+          <button onclick="clearBag()" class="text-xs text-neutral-400 hover:text-neutral-800 transition-colors">
+            Clear all
+          </button>
+        </div>
+        <button onclick="closeBag()" class="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-600 transition-colors" aria-label="Close bag">
+          ✕
+        </button>
+      </div>
+
+      <!-- Dynamic Line Items -->
+      <div id="cart-items" class="divide-y divide-neutral-100 my-2 min-h-[100px] flex flex-col justify-center"></div>
+
+      <!-- Promo Code Section -->
+      <div class="pt-5 border-t border-neutral-100">
+        <label for="promo-code" class="block text-xs font-medium text-neutral-500 mb-2">Promo Code</label>
+        <div class="flex gap-2">
+          <input
+            id="promo-code"
+            type="text"
+            placeholder="Enter code (e.g. SAVE10)"
+            class="flex-1 px-3.5 py-2.5 text-xs bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:bg-white focus:border-black transition-all uppercase"
+          />
+          <button onclick="applyPromo()" class="btn-press px-4 py-2.5 text-xs font-medium rounded-xl bg-neutral-100 text-neutral-900 hover:bg-neutral-200">
+            Apply
+          </button>
+        </div>
+        <div class="flex items-center gap-2 mt-2.5">
+          <span class="text-[11px] text-neutral-400">Available:</span>
+          <button onclick="fillPromo('SAVE10')" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-colors">SAVE10</button>
+          <button onclick="fillPromo('SAVE20')" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-colors">SAVE20</button>
+          <button onclick="fillPromo('VIP50')" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-colors">VIP50</button>
+        </div>
+      </div>
+
+      <!-- Totals -->
+      <div class="mt-6 pt-5 border-t border-neutral-100 space-y-2.5 text-sm">
+        <div class="flex justify-between text-neutral-500 text-xs">
+          <span>Items</span>
+          <span id="summary-count" class="font-medium text-neutral-800">1</span>
+        </div>
+        <div class="flex justify-between text-neutral-500 text-xs">
+          <span>Promo Discount</span>
+          <span id="summary-discount" class="font-medium text-emerald-600">0%</span>
+        </div>
+        <div class="flex justify-between text-neutral-500 text-xs">
+          <span>Shipping</span>
+          <span class="font-medium text-neutral-800">Free</span>
+        </div>
+        <div class="flex justify-between items-baseline pt-3 border-t border-neutral-100">
+          <span class="text-sm font-medium text-neutral-700">Total</span>
+          <span id="summary-total" class="text-2xl font-semibold tracking-tight">£240.00</span>
+        </div>
+      </div>
+
+      <!-- Live Feedback Banner -->
+      <div id="feedback-banner" class="hidden mt-5 rounded-2xl p-4 text-xs leading-relaxed"></div>
+    </div>
+
+    <!-- Sticky Bottom Checkout CTA -->
+    <div class="p-7 pt-4 border-t border-neutral-100 bg-neutral-50/60">
+      <button
+        id="checkout-btn"
+        onclick="submitCheckout()"
+        class="btn-press w-full py-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-sm font-medium shadow-sm flex items-center justify-center gap-2"
+      >
+        <span>Complete Checkout</span>
+      </button>
+    </div>
+  </aside>
+
+  <script>
+    let cart = [
+      { id: 'studio-monitor', name: 'Aether Studio Monitor', price: 240, qty: 1 }
+    ];
+    let discountPercent = 0;
+    let toastTimer = null;
+
+    function openBag() {
+      const backdrop = document.getElementById('drawer-backdrop');
+      const drawer = document.getElementById('bag-drawer');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('translate-x-full');
+      });
+      hideToast();
+    }
+
+    function closeBag() {
+      const backdrop = document.getElementById('drawer-backdrop');
+      const drawer = document.getElementById('bag-drawer');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+      }, 450);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 3200);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById('toast');
+      toast.classList.add('hidden');
+      toast.classList.remove('flex');
+    }
+
+    function getTotals() {
+      const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+      const rawSubtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const finalTotal = rawSubtotal * (1 - discountPercent / 100);
+      return { totalItems, rawSubtotal, finalTotal };
+    }
+
+    function renderBag() {
+      const container = document.getElementById('cart-items');
+      const { totalItems, finalTotal } = getTotals();
+
+      document.getElementById('summary-count').textContent = totalItems;
+      document.getElementById('summary-discount').textContent = discountPercent > 0 ? `-${discountPercent}%` : '0%';
+      document.getElementById('summary-total').textContent = `£${finalTotal.toFixed(2)}`;
+
+      const badge = document.getElementById('nav-badge');
+      badge.textContent = totalItems;
+      badge.style.transform = 'scale(1.25)';
+      setTimeout(() => { badge.style.transform = 'scale(1)'; }, 200);
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="py-8 text-center">
+            <p class="text-xs text-neutral-400">Your bag is currently empty.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = cart.map(item => `
+        <div class="py-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-neutral-900">${item.name}</p>
+            <p class="text-[11px] text-neutral-400 mt-0.5">£${item.price.toFixed(2)} each</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="changeQty('${item.id}', -1)" class="btn-press w-6 h-6 rounded-full border border-neutral-200 text-neutral-600 hover:border-neutral-400 flex items-center justify-center text-xs">-</button>
+            <span class="w-5 text-center text-xs font-medium">${item.qty}</span>
+            <button onclick="changeQty('${item.id}', 1)" class="btn-press w-6 h-6 rounded-full border border-neutral-200 text-neutral-600 hover:border-neutral-400 flex items-center justify-center text-xs">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addItem(id, name, price) {
+      const existing = cart.find(i => i.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id, name, price, qty: 1 });
+      }
+      renderBag();
+      showToast(`Added ${name}`);
+    }
+
+    function changeQty(id, delta) {
+      const idx = cart.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) {
+        cart.splice(idx, 1);
+      }
+      renderBag();
+    }
+
+    function clearBag() {
+      cart = [];
+      discountPercent = 0;
+      document.getElementById('promo-code').value = '';
+      renderBag();
+    }
+
+    function fillPromo(code) {
+      const input = document.getElementById('promo-code');
+      input.value = code;
+      input.focus();
+    }
+
+    function showBanner(type, title, body) {
+      const el = document.getElementById('feedback-banner');
+      el.classList.remove('hidden');
+      if (type === 'success') {
+        el.className = 'mt-5 rounded-2xl p-4 text-xs leading-relaxed bg-emerald-50 text-emerald-950 border border-emerald-200/80 animate-in';
+      } else {
+        el.className = 'mt-5 rounded-2xl p-4 text-xs leading-relaxed bg-red-50 text-red-950 border border-red-200/80 animate-in';
+      }
+      el.innerHTML = `<div class="font-semibold mb-1">${title}</div><div class="opacity-90">${body}</div>`;
+    }
+
+    async function applyPromo() {
+      const code = document.getElementById('promo-code').value.trim().toUpperCase();
+      if (!code) return;
+
+      try {
+        const res = await fetch(`/discount?code=${encodeURIComponent(code)}`);
+        if (res.ok) {
+          const data = await res.json();
+          discountPercent = data.discount_percent;
+          renderBag();
+          showBanner('success', `Code "${code}" Applied`, `Promotional discount of ${discountPercent}% has been applied to your bag.`);
+        } else {
+          showBanner('error', `500 Service Disruption — KeyError on "${code}"`, `The discount service threw an unhandled exception. WatchDog has intercepted the crash and is deploying a verified patch.`);
+        }
+      } catch (err) {
+        showBanner('error', 'Service Restarting', 'WatchDog is hot-swapping the patched module. Retry in 2 seconds.');
+      }
+    }
+
+    async function submitCheckout() {
+      const { totalItems, finalTotal } = getTotals();
+      const btn = document.getElementById('checkout-btn');
+      btn.disabled = true;
+      btn.style.opacity = '0.75';
+
+      try {
+        const res = await fetch(`/checkout?total_price=${finalTotal}&item_count=${totalItems}`);
+        if (res.ok) {
+          const data = await res.json();
+          showBanner(
+            'success',
+            'Order Confirmed',
+            `Processed ${data.item_count} item(s) at £${data.average_price.toFixed(2)} average unit price.`
+          );
+        } else {
+          showBanner(
+            'error',
+            '500 Service Disruption — ZeroDivisionError',
+            'Checkout calculation failed when processing 0 items. WatchDog has intercepted the traceback and is hot-swapping a fix.'
+          );
+        }
+      } catch (err) {
+        showBanner('error', 'Service Restarting', 'WatchDog is hot-swapping the patched module. Retry in 2 seconds.');
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+      }
+    }
+
+    setInterval(async () => {
+      const dot = document.getElementById('service-dot');
+      const label = document.getElementById('service-label');
+      try {
+        const res = await fetch('/health');
+        if (res.ok) {
+          dot.className = 'status-pulse relative inline-flex rounded-full h-2 w-2 bg-emerald-500';
+          label.textContent = 'API Operational';
+        }
+      } catch (_) {
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-amber-500';
+        label.textContent = 'Hot-Swapping...';
+      }
+    }, 2500);
+
+    renderBag();
+  </script>
+</body>
+</html>
