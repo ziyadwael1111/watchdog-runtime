@@ -60,3 +60,11 @@ def test_regression_pricing_tier_index() -> None:
     client = TestClient(app)
     res = client.get("/checkout?total_price=1000.0&item_count=5")
     assert res.status_code == 200
+
+
+def test_regression_checkout_zero_items() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?total_price=0.0&item_count=0")
+    assert res.status_code == 200
