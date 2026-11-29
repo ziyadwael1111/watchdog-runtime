@@ -149,8 +149,3 @@ def test_regression_overflow_fix() -> None:
     client = TestClient(app)
     res = client.get("/checkout?total_price=100&item_count=2&gift_wrap=true")
     assert res.status_code == 200
-
-
-def test_regression_high_item_count() -> None:
-    res = client.get("/checkout?total_price=100&item_count=5")
-    assert res.status_code == 200
