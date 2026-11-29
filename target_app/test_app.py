@@ -141,3 +141,11 @@ def test_regression_zero_division_and_key_error() -> None:
     assert res.status_code == 200
     res2 = client.get("/discount?code=VIP50")
     assert res2.status_code == 200
+
+
+def test_regression_overflow_fix() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?total_price=100&item_count=2&gift_wrap=true")
+    assert res.status_code == 200
