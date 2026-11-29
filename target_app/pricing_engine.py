@@ -13,7 +13,14 @@ def calculate_checkout(
     fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}
 
     shipping_cost = shipping_rates.get(shipping_zone, 0.0)
-    wrap_fee = 12.0 if gift_wrap else 0.0
+    
+    def gift_wrap_packaging():
+        wrap_fee = 0.0
+        if gift_wrap:
+            wrap_fee = 12.0
+        return wrap_fee
+
+    wrap_fee = gift_wrap_packaging()
     student_discount = 0.10 if student_email.strip().endswith(".ac.uk") else 0.0
 
     discounted_subtotal = total_price * (1.0 - student_discount)

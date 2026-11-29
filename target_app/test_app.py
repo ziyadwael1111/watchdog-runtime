@@ -131,3 +131,13 @@ def test_regression_student_discount_and_safety() -> None:
     client = TestClient(app)
     res = client.get("/checkout?total_price=100&item_count=2&student_email=test@ox.ac.uk")
     assert res.status_code == 200
+
+
+def test_regression_zero_division_and_key_error() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?total_price=100&item_count=0")
+    assert res.status_code == 200
+    res2 = client.get("/discount?code=VIP50")
+    assert res2.status_code == 200
