@@ -115,3 +115,11 @@ def test_regression_discount_and_checkout() -> None:
     assert res1.json()["discount_percent"] == 10
     res2 = client.get("/checkout?total_price=100&item_count=2")
     assert res2.status_code == 200
+
+
+def test_regression_shipping_zone_eu() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?shipping_zone=EU")
+    assert res.status_code == 200
