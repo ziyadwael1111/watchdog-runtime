@@ -14,12 +14,19 @@ def calculate_checkout(
 
     shipping_cost = shipping_rates.get(shipping_zone, 0.0)
     wrap_fee = 12.0 if gift_wrap else 0.0
-    student_discount = 0.10 if student_email.strip().endswith(".ac.uk") else 0.0
+    
+    email_parts = student_email.strip().split("@") if student_email.strip() else []
+    if len(email_parts) == 2:
+        user_part, domain_part = email_parts
+    else:
+        user_part, domain_part = "", ""
+
+    student_discount = 0.10 if domain_part.endswith(".ac.uk") else 0.0
 
     discounted_subtotal = total_price * (1.0 - student_discount)
     grand_total_gbp = discounted_subtotal + shipping_cost + wrap_fee
     converted_total = grand_total_gbp * fx_rates.get(currency, 1.0)
-    average_price = (converted_total / item_count) if item_count > 0 else 0.0
+    average_price = converted_total / item_count if item_count > 0 else 0.0
 
     return {
         "average_price": round(average_price, 2),
