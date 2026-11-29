@@ -89,3 +89,8 @@ def test_regression_discount_unknown() -> None:
     client = TestClient(app)
     res = client.get("/discount?code=VZO")
     assert res.status_code == 200
+
+
+def test_regression_discount_keyerror() -> None:
+    res = client.get("/discount?code=VZO")
+    assert res.status_code == 200
