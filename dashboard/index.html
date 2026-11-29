@@ -446,27 +446,27 @@
         if (event.mttr_ms != null) {
           document.getElementById('mttr-value').textContent = `${(event.mttr_ms / 1000).toFixed(2)}s`;
         }
-      } else if (status === 'FAILED') {
-        const isSecurityBlock = (event.message || '').includes('SECURITY FIREWALL');
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-600 text-white';
-        badge.textContent = isSecurityBlock ? 'SECURITY BLOCKED' : 'FAILED';
-        iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-300 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
-        iconBox.textContent = '🛡️';
+     } else if (status === 'FAILED') {
+     const isSecurityBlock = (event.message || '').includes('SECURITY FIREWALL');
+     badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-600 text-white';
+     badge.textContent = isSecurityBlock ? 'SECURITY BLOCKED' : 'PATCH REJECTED';
+     iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-300 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
+     iconBox.textContent = isSecurityBlock ? '🛡️' : '✕';
 
-        document.getElementById('step-counter').textContent = isSecurityBlock ? 'Blocked at Step 3 (Firewall)' : 'Verification Failed';
-        setStepState(1, 'done', 'Done ✓', 'Untrusted AI candidate intercepted.');
-        setStepState(2, 'done', 'Done ✓', 'Malicious payload generated.');
-        setStepState(3, 'error', 'BLOCKED ✕', event.message);
-        setStepState(4, 'idle', 'Protected', 'Deployment aborted — live storefront untouched.');
+     document.getElementById('step-counter').textContent = isSecurityBlock ? 'Blocked at Step 3 (Firewall)' : 'Failed Sandbox Tests';
+     setStepState(1, 'done', 'Done ✓', isSecurityBlock ? 'Untrusted AI candidate intercepted.' : 'Crash captured.');
+     setStepState(2, 'done', 'Done ✓', isSecurityBlock ? 'Malicious payload generated.' : 'Candidate fix generated.');
+     setStepState(3, 'error', isSecurityBlock ? 'BLOCKED ✕' : 'FAILED ✕', event.message);
+     setStepState(4, 'idle', 'Protected', 'Deployment aborted — live storefront untouched.');
 
-        pill.textContent = 'Blocked by AST Firewall ✕';
-        pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-        pill.classList.remove('hidden');
+     pill.textContent = isSecurityBlock ? 'Blocked by AST Firewall ✕' : 'Failed Pytest Sandbox ✕';
+     pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+     pill.classList.remove('hidden');
 
-        document.getElementById('after-label').textContent = 'Rejected Candidate (Blocked)';
-        document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600';
-        document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-rose-50/70 border border-rose-300 text-rose-950 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
-      }
+     document.getElementById('after-label').textContent = 'Rejected Candidate';
+     document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600';
+     document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-rose-50/70 border border-rose-300 text-rose-950 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
+   }
 
       if (event.crash) {
         document.getElementById('file-location').textContent = `Root module: target_app/${event.crash.file_path} (Line ${event.crash.line_number})`;
