@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WatchDog — Autonomous Self-Healing Runtime</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --wd-blue: #4e62b0;
+      --wd-gold: #facc15;
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f6fb;
+      color: #181c2e;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .step-card {
+      transition: all 0.45s var(--ease-smooth);
+    }
+    .step-active {
+      border-color: #4e62b0;
+      background: #ffffff;
+      box-shadow: 0 14px 32px -8px rgba(78, 98, 176, 0.22);
+      transform: translateY(-3px);
+    }
+    .step-done {
+      border-color: #10b981;
+      background: #ffffff;
+    }
+    .step-error {
+      border-color: #ef4444;
+      background: #fef2f2;
+      box-shadow: 0 14px 32px -8px rgba(239, 68, 68, 0.18);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .live-dot {
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- WatchDog Branded Header -->
+  <header style="background: linear-gradient(135deg, #4e62b0 0%, #394a8f 100%);" class="text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl overflow-hidden bg-[#4e62b0] border-2 border-[#facc15]/80 shadow-sm shrink-0 flex items-center justify-center">
+          <img
+            src="watchdog.JPEG"
+            alt="WatchDog Logo"
+            class="w-full h-full object-cover"
+            onerror="this.style.display='none'; document.getElementById('fallback-paw').classList.remove('hidden');"
+          />
+          <svg id="fallback-paw" class="hidden w-7 h-7 text-black" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="6.5" cy="9.5" r="2.2"/><circle cx="10" cy="6" r="2.2"/><circle cx="14" cy="6" r="2.2"/><circle cx="17.5" cy="9.5" r="2.2"/>
+            <path d="M12 11c-3.2 0-5.5 2.2-5.5 4.8 0 1.6 1.3 2.7 2.8 2.7 1 0 1.8-.4 2.7-.4s1.7.4 2.7.4c1.5 0 2.8-1.1 2.8-2.7 0-2.6-2.3-4.8-5.5-4.8z"/>
+          </svg>
+        </div>
+
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-bold tracking-tight">
+              Watch<span style="color: #facc15;">Dog</span>
+            </h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-white border border-white/20">
+              Autonomous Runtime
+            </span>
+          </div>
+          <p class="text-xs text-indigo-100 mt-0.5 hidden md:block">Multi-file crash recovery, self-evolving immune tests &amp; AST security firewall</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2">
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/20 border border-white/15 text-xs mr-1">
+          <span id="ws-dot" class="live-dot w-2 h-2 rounded-full bg-[#facc15]"></span>
+          <span id="ws-status" class="font-medium text-white">Connecting...</span>
+        </div>
+
+        <button
+          onclick="injectChaos()"
+          class="px-3.5 py-2 rounded-xl bg-white text-[#181c2e] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-all active:scale-95"
+        >
+          🎲 Shuffle &amp; Inject Bug
+        </button>
+
+        <button
+          onclick="testSecurityFirewall()"
+          class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-semibold transition-all active:scale-95"
+        >
+          🛡️ Test Firewall
+        </button>
+
+        <button
+          onclick="triggerRollback()"
+          class="px-3.5 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-[#181c2e] text-xs font-bold shadow-sm transition-all active:scale-95"
+        >
+          ↺ Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl w-full mx-auto px-6 py-8 space-y-6 flex-1">
+
+    <!-- Chaos Vulnerability Briefing Banner (Appears when user clicks Shuffle & Inject Bug) -->
+    <section id="chaos-card" class="hidden rounded-2xl p-5 bg-amber-50 border-2 border-amber-300 shadow-xs transition-all">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-200 text-amber-950">
+              Chaos Fault Injected
+            </span>
+            <span id="chaos-exc" class="font-mono-code text-xs font-bold text-rose-700">ZeroDivisionError</span>
+            <span class="text-xs text-amber-800">in <code id="chaos-file" class="font-mono-code font-semibold">pricing_engine.py</code></span>
+          </div>
+          <h3 id="chaos-title" class="text-base font-bold text-amber-950">Empty-Bag Average Price Division Crash</h3>
+          <p id="chaos-summary" class="text-xs text-amber-900"></p>
+        </div>
+        <div class="bg-white border border-amber-200 rounded-xl px-4 py-3 shrink-0 max-w-md">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">How to Trigger Crash on AETHER Store:</div>
+          <div id="chaos-trigger" class="text-xs font-semibold text-slate-900 mt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Summary Banner + Live Metrics -->
+    <section class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div class="flex items-start md:items-center gap-4">
+        <div id="status-icon-box" class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center text-xl font-bold shrink-0">
+          ✓
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span id="status-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+              HEALTHY
+            </span>
+            <span class="text-xs text-slate-400">Target: <code class="font-mono-code text-slate-600">127.0.0.1:8001</code></span>
+            <span id="git-badge" class="hidden text-xs font-mono-code px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+              git #—
+            </span>
+          </div>
+          <h2 id="headline-message" class="text-base md:text-lg font-semibold text-slate-900 mt-1">
+            WatchDog is guarding your multi-file storefront. Click "Shuffle &amp; Inject Bug" or trigger a crash in AETHER.
+          </h2>
+        </div>
+      </div>
+
+      <!-- KPI Pills: MTTR + Immune Memory Bank -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-right">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Immune Memory</div>
+          <div class="text-xl font-bold text-emerald-600 mt-0.5"><span id="test-count-value">4</span> <span class="text-xs font-medium text-slate-500">Tests</span></div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-right">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Healing Speed</div>
+          <div id="mttr-value" class="text-xl font-bold text-[#4e62b0] mt-0.5">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP-BY-STEP VISUAL FLOW -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">How WatchDog Protects &amp; Heals Your App — Step by Step</h3>
+        <span id="step-counter" class="text-xs font-medium text-[#4e62b0]">Standing By</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="step-1" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">1</span>
+            <span id="step-1-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
+          </div>
+          <h4 class="font-semibold text-sm text-slate-900">Stack-Trace Intercept</h4>
+          <p id="step-1-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Pinpoints the exact root module and line number across multi-file imports.
+          </p>
+        </div>
+
+        <div id="step-2" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">2</span>
+            <span id="step-2-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
+          </div>
+          <h4 class="font-semibold text-sm text-slate-900">Fix + Regression Test</h4>
+          <p id="step-2-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Synthesizes the code patch plus a new permanent Pytest unit test.
+          </p>
+        </div>
+
+        <div id="step-3" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">3</span>
+            <span id="step-3-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
+          </div>
+          <h4 class="font-semibold text-sm text-slate-900">AST Firewall &amp; Sandbox</h4>
+          <p id="step-3-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Blocks dangerous shell calls via AST inspection, then runs Pytest in isolation.
+          </p>
+        </div>
+
+        <div id="step-4" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">4</span>
+            <span id="step-4-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
+          </div>
+          <h4 class="font-semibold text-sm text-slate-900">Hot-Swap &amp; Git Audit</h4>
+          <p id="step-4-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Atomically replaces the module, grows the test suite, and logs a Git commit.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAIN-ENGLISH EXPLANATION + BEFORE/AFTER CODE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Plain-English Story Card (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <h3 class="font-semibold text-sm text-slate-900">Plain-English Incident Report</h3>
+          <span class="w-2.5 h-2.5 rounded-full bg-[#facc15]"></span>
+        </div>
+
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">1. What Went Wrong</span>
+          <p id="explain-problem" class="text-sm text-slate-700 mt-1 leading-relaxed">
+            No active incidents. Click <strong>Shuffle &amp; Inject Bug</strong> in the header to load a randomized production vulnerability.
+          </p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#4e62b0]">2. Why It Happened (Root Cause)</span>
+          <p id="explain-cause" class="text-sm text-slate-700 mt-1 leading-relaxed">
+            Waiting for WatchDog to inspect a crash traceback...
+          </p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">3. How WatchDog Responded</span>
+          <p id="explain-fix" class="text-sm text-slate-700 mt-1 leading-relaxed">
+            Once healed or blocked, a clear summary of the runtime decision will appear here.
+          </p>
+        </div>
+
+        <div id="regression-box" class="hidden pt-3 border-t border-slate-100">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">4. New Auto-Generated Regression Test</span>
+          <pre id="regression-code" class="font-mono-code text-[11px] bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 rounded-xl p-3 mt-1.5 overflow-x-auto whitespace-pre"></pre>
+        </div>
+      </div>
+
+      <!-- Clean Before vs After Code Comparison (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <div>
+            <h3 class="font-semibold text-sm text-slate-900">Code Comparison (Before vs. Candidate Patch)</h3>
+            <p id="file-location" class="text-xs text-slate-400 mt-0.5">Target module: target_app/pricing_engine.py</p>
+          </div>
+          <span id="sandbox-pill" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Pytest Verified ✓
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Before (Broken Module)</span>
+            </div>
+            <pre id="code-before" class="font-mono-code text-[11px] leading-relaxed bg-rose-50/50 border border-rose-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre"># Waiting for crash capture...</pre>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span id="after-label" class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">After (Healed Module)</span>
+            </div>
+            <pre id="code-after" class="font-mono-code text-[11px] leading-relaxed bg-emerald-50/50 border border-emerald-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre"># Verified fix will appear here...</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Activity Log -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+      <div class="flex items-center justify-between mb-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Activity Feed</h3>
+        <span class="text-[11px] text-slate-400">Real-time WebSocket stream</span>
+      </div>
+      <div id="event-log" class="font-mono-code text-xs text-slate-600 space-y-1.5 max-h-36 overflow-y-auto">
+        <div class="text-slate-400">Initializing WatchDog telemetry stream...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let ws = null;
+
+    function setStepState(stepNum, state, tagText, descText) {
+      const card = document.getElementById(`step-${stepNum}`);
+      const tag = document.getElementById(`step-${stepNum}-tag`);
+      const desc = document.getElementById(`step-${stepNum}-desc`);
+
+      card.classList.remove('step-active', 'step-done', 'step-error');
+      tag.className = 'text-[11px] font-semibold';
+
+      if (state === 'active') {
+        card.classList.add('step-active');
+        tag.classList.add('text-[#4e62b0]');
+      } else if (state === 'done') {
+        card.classList.add('step-done');
+        tag.classList.add('text-emerald-600');
+      } else if (state === 'error') {
+        card.classList.add('step-error');
+        tag.classList.add('text-rose-600');
+      } else {
+        tag.classList.add('text-slate-400');
+      }
+
+      if (tagText) tag.textContent = tagText;
+      if (descText) desc.textContent = descText;
+    }
+
+    function resetSteps() {
+      setStepState(1, 'idle', 'Waiting', 'Pinpoints the exact root module and line number across multi-file imports.');
+      setStepState(2, 'idle', 'Waiting', 'Synthesizes the code patch plus a new permanent Pytest unit test.');
+      setStepState(3, 'idle', 'Waiting', 'Blocks dangerous shell calls via AST inspection, then runs Pytest in isolation.');
+      setStepState(4, 'idle', 'Waiting', 'Atomically replaces the module, grows the test suite, and logs a Git commit.');
+      document.getElementById('step-counter').textContent = 'Standing By';
+      document.getElementById('sandbox-pill').classList.add('hidden');
+      document.getElementById('after-label').textContent = 'After (Healed Module)';
+      document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-600';
+      document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-emerald-50/50 border border-emerald-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
+    }
+
+    function appendLog(msg) {
+      const log = document.getElementById('event-log');
+      const time = new Date().toLocaleTimeString();
+      const row = document.createElement('div');
+      row.textContent = `[${time}] ${msg}`;
+      log.prepend(row);
+    }
+
+    function updateDashboard(event) {
+      const status = event.status || 'HEALTHY';
+      const badge = document.getElementById('status-badge');
+      const iconBox = document.getElementById('status-icon-box');
+      const headline = document.getElementById('headline-message');
+      const pill = document.getElementById('sandbox-pill');
+
+      appendLog(`${status}: ${event.message}`);
+      headline.textContent = event.message;
+
+      if (typeof event.test_count === 'number') {
+        document.getElementById('test-count-value').textContent = event.test_count;
+      }
+
+      if (event.git_commit) {
+        const gitBadge = document.getElementById('git-badge');
+        gitBadge.textContent = `git #${event.git_commit}`;
+        gitBadge.classList.remove('hidden');
+      }
+
+      if (event.chaos) {
+        document.getElementById('chaos-card').classList.remove('hidden');
+        document.getElementById('chaos-exc').textContent = event.chaos.exception_type;
+        document.getElementById('chaos-file').textContent = event.chaos.target_file;
+        document.getElementById('chaos-title').textContent = event.chaos.title;
+        document.getElementById('chaos-summary').textContent = event.chaos.vulnerability_summary;
+        document.getElementById('chaos-trigger').textContent = event.chaos.how_to_trigger;
+      }
+
+      if (status === 'HEALTHY' || status === 'ROLLBACK_TRIGGERED') {
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800';
+        badge.textContent = status;
+        iconBox.className = 'w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center text-xl font-bold shrink-0';
+        iconBox.textContent = '✓';
+        resetSteps();
+        if (status === 'ROLLBACK_TRIGGERED') {
+          document.getElementById('chaos-card').classList.add('hidden');
+          document.getElementById('regression-box').classList.add('hidden');
+          document.getElementById('git-badge').classList.add('hidden');
+          document.getElementById('mttr-value').textContent = '—';
+          document.getElementById('explain-problem').textContent = 'Demo reset! Original bugs and 4-test baseline restored.';
+          document.getElementById('explain-cause').textContent = 'Waiting for WatchDog to inspect a crash traceback...';
+          document.getElementById('explain-fix').textContent = 'Once healed or blocked, a clear summary of the runtime decision will appear here.';
+          document.getElementById('code-before').textContent = '# Waiting for crash capture...';
+          document.getElementById('code-after').textContent = '# Verified fix will appear here...';
+        }
+      } else if (status === 'CRASH_DETECTED') {
+        resetSteps();
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800';
+        badge.textContent = 'CRASH DETECTED';
+        iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
+        iconBox.textContent = '!';
+
+        document.getElementById('step-counter').textContent = 'Step 1 of 4';
+        setStepState(1, 'active', 'Caught!', event.crash ? `${event.crash.exception_type} in ${event.crash.file_path}:${event.crash.line_number}` : 'Crash captured');
+      } else if (status === 'GENERATING_PATCH') {
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800';
+        badge.textContent = 'AI SYNTHESIZING';
+        iconBox.className = 'w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center text-xl font-bold shrink-0';
+        iconBox.textContent = '⚙';
+
+        document.getElementById('step-counter').textContent = 'Step 2 of 4';
+        setStepState(1, 'done', 'Done ✓');
+        setStepState(2, 'active', 'Working...', event.message);
+      } else if (status === 'SANDBOX_TESTING') {
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800';
+        badge.textContent = 'FIREWALL & SANDBOX';
+
+        document.getElementById('step-counter').textContent = 'Step 3 of 4';
+        setStepState(1, 'done', 'Done ✓');
+        setStepState(2, 'done', 'Done ✓', event.patch ? event.patch.fix_summary : 'Patch + test generated');
+        setStepState(3, 'active', 'Scanning...', 'Running AST Security Firewall & Pytest...');
+      } else if (status === 'HOT_SWAPPED') {
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#4e62b0] text-white';
+        badge.textContent = 'HEALED & IMMUNE';
+        iconBox.className = 'w-12 h-12 rounded-2xl bg-[#4e62b0]/10 border border-[#4e62b0]/30 text-[#4e62b0] flex items-center justify-center text-xl font-bold shrink-0';
+        iconBox.textContent = '★';
+
+        document.getElementById('step-counter').textContent = 'All 4 Steps Complete ✓';
+        setStepState(1, 'done', 'Done ✓');
+        setStepState(2, 'done', 'Done ✓');
+        setStepState(3, 'done', 'Passed ✓', 'AST Firewall & Pytest passed safely.');
+        setStepState(4, 'done', 'Live ✓', `Suite grew to ${event.test_count} tests + Git audit logged.`);
+
+        pill.textContent = `AST + ${event.test_count} Tests Verified ✓`;
+        pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        pill.classList.remove('hidden');
+
+        if (event.mttr_ms != null) {
+          document.getElementById('mttr-value').textContent = `${(event.mttr_ms / 1000).toFixed(2)}s`;
+        }
+      } else if (status === 'FAILED') {
+        const isSecurityBlock = (event.message || '').includes('SECURITY FIREWALL');
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-600 text-white';
+        badge.textContent = isSecurityBlock ? 'SECURITY BLOCKED' : 'FAILED';
+        iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-300 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
+        iconBox.textContent = '🛡️';
+
+        document.getElementById('step-counter').textContent = isSecurityBlock ? 'Blocked at Step 3 (Firewall)' : 'Verification Failed';
+        setStepState(1, 'done', 'Done ✓', 'Untrusted AI candidate intercepted.');
+        setStepState(2, 'done', 'Done ✓', 'Malicious payload generated.');
+        setStepState(3, 'error', 'BLOCKED ✕', event.message);
+        setStepState(4, 'idle', 'Protected', 'Deployment aborted — live storefront untouched.');
+
+        pill.textContent = 'Blocked by AST Firewall ✕';
+        pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        pill.classList.remove('hidden');
+
+        document.getElementById('after-label').textContent = 'Rejected Candidate (Blocked)';
+        document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600';
+        document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-rose-50/70 border border-rose-300 text-rose-950 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
+      }
+
+      if (event.crash) {
+        document.getElementById('file-location').textContent = `Root module: target_app/${event.crash.file_path} (Line ${event.crash.line_number})`;
+        document.getElementById('explain-problem').innerHTML =
+          `<strong class="text-rose-700">${event.crash.exception_type}</strong> in <code class="font-mono-code text-xs">${event.crash.file_path}</code>: <code class="font-mono-code bg-rose-50 text-rose-800 px-1.5 py-0.5 rounded text-xs">${event.crash.error_message}</code>`;
+        if (event.crash.source_code) {
+          document.getElementById('code-before').textContent = event.crash.source_code;
+        }
+      }
+
+      if (event.patch) {
+        document.getElementById('explain-cause').textContent = event.patch.root_cause;
+        document.getElementById('explain-fix').textContent = event.patch.fix_summary;
+        if (event.patch.patched_code) {
+          document.getElementById('code-after').textContent = event.patch.patched_code;
+        }
+        if (event.patch.regression_test && event.patch.regression_test.trim()) {
+          document.getElementById('regression-box').classList.remove('hidden');
+          document.getElementById('regression-code').textContent = event.patch.regression_test;
+        }
+      }
+    }
+
+    function connectWebSocket() {
+      const wsDot = document.getElementById('ws-dot');
+      const wsStatus = document.getElementById('ws-status');
+
+      ws = new WebSocket('ws://127.0.0.1:8000/ws');
+
+      ws.onopen = () => {
+        wsDot.className = 'live-dot w-2 h-2 rounded-full bg-[#facc15]';
+        wsStatus.textContent = 'WatchDog Active';
+      };
+
+      ws.onmessage = (msg) => {
+        try {
+          const event = JSON.parse(msg.data);
+          updateDashboard(event);
+        } catch (err) {
+          console.error('Invalid telemetry message:', err);
+        }
+      };
+
+      ws.onclose = () => {
+        wsDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        wsStatus.textContent = 'Reconnecting...';
+        setTimeout(connectWebSocket, 2000);
+      };
+    }
+
+    async function injectChaos() {
+      try {
+        await fetch('http://127.0.0.1:8000/inject-chaos', { method: 'POST' });
+      } catch (err) {
+        alert('Could not reach WatchDog server on port 8000.');
+      }
+    }
+
+    async function testSecurityFirewall() {
+      try {
+        await fetch('http://127.0.0.1:8000/simulate-rogue-patch', { method: 'POST' });
+      } catch (err) {
+        alert('Could not reach WatchDog server on port 8000.');
+      }
+    }
+
+    async function triggerRollback() {
+      try {
+        await fetch('http://127.0.0.1:8000/rollback', { method: 'POST' });
+      } catch (err) {
+        alert('Could not reach WatchDog server on port 8000.');
+      }
+    }
+
+    connectWebSocket();
+  </script>
+</body>
+</html>
