@@ -9,7 +9,7 @@ def calculate_checkout(
     gift_wrap: bool = False,
     student_email: str = "",
 ) -> dict[str, float | int | str]:
-    shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0}
+    shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0, "EXPRESS": 35.0}
     fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}
 
     shipping_cost = shipping_rates.get(shipping_zone, 0.0)
