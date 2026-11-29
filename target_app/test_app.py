@@ -123,3 +123,11 @@ def test_regression_shipping_zone_eu() -> None:
     client = TestClient(app)
     res = client.get("/checkout?shipping_zone=EU")
     assert res.status_code == 200
+
+
+def test_regression_student_discount_and_safety() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?total_price=100&item_count=2&student_email=test@ox.ac.uk")
+    assert res.status_code == 200
