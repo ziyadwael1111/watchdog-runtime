@@ -76,3 +76,8 @@ def test_regression_lookup_discount() -> None:
     client = TestClient(app)
     res = client.get("/discount?code=SAVE10")
     assert res.status_code == 200
+
+
+def test_regression_discount_key_error() -> None:
+    res = client.get("/discount?code=VIP50")
+    assert res.status_code == 200
