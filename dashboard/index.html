@@ -3,541 +3,888 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WatchDog — Autonomous Self-Healing Runtime</title>
+  <title>WatchDog — Autonomous Runtime Supervision</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --wd-blue: #4e62b0;
-      --wd-gold: #facc15;
-      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --wd-bg: #09090b;
+      --wd-surface: rgba(255, 255, 255, 0.04);
+      --wd-subsurface: rgba(255, 255, 255, 0.025);
+      --wd-glass: rgba(9, 9, 11, 0.82);
+      --wd-border: rgba(255, 255, 255, 0.09);
+      --wd-ink: #f5f5f7;
+      --wd-muted: #8e8e93;
+      --wd-accent: #e5a93c;
+      --wd-accent-contrast: #09090b;
+      --wd-accent-soft: rgba(229, 169, 60, 0.14);
+      --wd-accent-glow: rgba(229, 169, 60, 0.28);
     }
+
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f4f6fb;
-      color: #181c2e;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+      background-color: var(--wd-bg);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, var(--wd-accent-soft), transparent);
+      color: var(--wd-ink);
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
     }
+
     .font-mono-code {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-family: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
     }
-    .step-card {
-      transition: all 0.45s var(--ease-smooth);
+
+    /* Full-Canvas Obsidian Logo Intro */
+    #boot-splash {
+      background-color: var(--wd-bg);
+      background-image: radial-gradient(circle at 50% 45%, var(--wd-accent-soft), transparent 60%);
+      transition: opacity 0.85s var(--ease-apple), transform 0.85s var(--ease-apple), filter 0.85s var(--ease-apple);
     }
-    .step-active {
-      border-color: #4e62b0;
-      background: #ffffff;
-      box-shadow: 0 14px 32px -8px rgba(78, 98, 176, 0.22);
-      transform: translateY(-3px);
+    #boot-splash.splash-hidden {
+      opacity: 0;
+      transform: scale(1.025);
+      filter: blur(12px);
+      pointer-events: none;
     }
-    .step-done {
-      border-color: #10b981;
-      background: #ffffff;
+
+    @keyframes heroLogoReveal {
+      0% {
+        opacity: 0;
+        transform: scale(0.84) translateY(18px);
+        filter: blur(14px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: blur(0);
+      }
     }
-    .step-error {
-      border-color: #ef4444;
-      background: #fef2f2;
-      box-shadow: 0 14px 32px -8px rgba(239, 68, 68, 0.18);
+
+    @keyframes ambientPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.5; }
+      50% { transform: scale(1.07); opacity: 0.9; }
     }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.25); }
+
+    @keyframes titleRise {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
     }
-    .live-dot {
-      animation: pulseDot 1.8s infinite ease-in-out;
+
+    @keyframes lineSweep {
+      0% { transform: scaleX(0); }
+      100% { transform: scaleX(1); }
+    }
+
+    .hero-logo-stage {
+      animation: heroLogoReveal 1s var(--ease-apple) forwards;
+    }
+
+    .hero-ambient-glow {
+      background: radial-gradient(circle, var(--wd-accent-glow) 0%, transparent 68%);
+      animation: ambientPulse 3.2s ease-in-out infinite;
+    }
+
+    .splash-title {
+      opacity: 0;
+      animation: titleRise 0.8s var(--ease-apple) 0.22s forwards;
+    }
+
+    .splash-sub {
+      opacity: 0;
+      animation: titleRise 0.8s var(--ease-apple) 0.34s forwards;
+    }
+
+    .splash-line-fill {
+      background-color: var(--wd-accent);
+      transform-origin: left center;
+      animation: lineSweep 1.65s var(--ease-apple) 0.15s forwards;
+    }
+
+    /* Staggered Section Reveal */
+    @keyframes sectionRise {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .reveal-1 { opacity: 0; animation: sectionRise 0.75s var(--ease-apple) 0.08s forwards; }
+    .reveal-2 { opacity: 0; animation: sectionRise 0.75s var(--ease-apple) 0.16s forwards; }
+    .reveal-3 { opacity: 0; animation: sectionRise 0.75s var(--ease-apple) 0.24s forwards; }
+    .reveal-4 { opacity: 0; animation: sectionRise 0.75s var(--ease-apple) 0.32s forwards; }
+
+    /* Dark Glass Surfaces */
+    .glass-bar {
+      background: var(--wd-glass);
+      border-bottom: 1px solid var(--wd-border);
+      backdrop-filter: saturate(180%) blur(22px);
+      -webkit-backdrop-filter: saturate(180%) blur(22px);
+    }
+
+    .theme-card {
+      background: var(--wd-surface);
+      border: 1px solid var(--wd-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.45s var(--ease-apple), border-color 0.35s ease, box-shadow 0.45s var(--ease-apple);
+    }
+
+    .theme-subcard {
+      background: var(--wd-subsurface);
+      border: 1px solid var(--wd-border);
+    }
+
+    .theme-ink { color: var(--wd-ink); }
+    .theme-muted { color: var(--wd-muted); }
+
+    /* Pipeline Step Cards */
+    .pipeline-step {
+      background: var(--wd-subsurface);
+      border: 1px solid var(--wd-border);
+      transition: transform 0.4s var(--ease-apple), border-color 0.35s ease, box-shadow 0.4s var(--ease-apple), background-color 0.35s ease;
+    }
+    .pipeline-step.state-active {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--wd-accent);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -12px var(--wd-accent-glow);
+    }
+    .pipeline-step.state-done {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: rgba(52, 199, 89, 0.4);
+    }
+    .pipeline-step.state-error {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: rgba(255, 69, 58, 0.45);
+      box-shadow: 0 12px 28px -12px rgba(255, 69, 58, 0.22);
+    }
+
+    /* Tactile Pill Buttons */
+    .pill-btn {
+      transition: transform 0.25s var(--ease-spring), opacity 0.2s ease, filter 0.2s ease;
+    }
+    .pill-btn:hover {
+      transform: translateY(-0.5px);
+      filter: brightness(1.08);
+    }
+    .pill-btn:active {
+      transform: scale(0.965);
+    }
+
+    .accent-btn {
+      background-color: var(--wd-accent);
+      color: var(--wd-accent-contrast);
+    }
+
+    .accent-pill {
+      background-color: var(--wd-accent-soft);
+      color: var(--wd-accent);
+      border: 1px solid var(--wd-accent-glow);
+    }
+
+    /* Subtle Active Shimmer */
+    @keyframes appleShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .shimmer-active {
+      position: relative;
+      overflow: hidden;
+    }
+    .shimmer-active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, var(--wd-accent-soft), transparent);
+      animation: appleShimmer 1.8s infinite;
+      pointer-events: none;
+    }
+
+    #track-fill {
+      transition: width 0.7s var(--ease-apple), background-color 0.4s ease;
+    }
+
+    @keyframes numberSpring {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.14); }
+      100% { transform: scale(1); }
+    }
+    .number-spring {
+      animation: numberSpring 0.5s var(--ease-spring);
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen pb-20">
 
-  <!-- WatchDog Branded Header -->
-  <header style="background: linear-gradient(135deg, #4e62b0 0%, #394a8f 100%);" class="text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-4">
-        <div class="w-12 h-12 rounded-2xl overflow-hidden bg-[#4e62b0] border-2 border-[#facc15]/80 shadow-sm shrink-0 flex items-center justify-center">
+  <!-- Full-Canvas Logo Centerpiece Intro -->
+  <div id="boot-splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center px-6">
+    <div class="relative flex items-center justify-center mb-6 hero-logo-stage">
+      <div class="hero-ambient-glow absolute w-80 h-80 sm:w-96 sm:h-96 rounded-full pointer-events-none"></div>
+
+      <!-- Large Centerpiece Logo -->
+      <div class="relative w-56 h-56 sm:w-64 sm:h-64 rounded-[38px] overflow-hidden flex items-center justify-center shadow-2xl" style="border: 1px solid var(--wd-border); background: #0d0d10;">
+        <img
+          id="splash-logo-img"
+          src="/watchdog.JPEG"
+          alt="WatchDog"
+          class="w-full h-full object-cover"
+          onload="extractLogoAccent(this)"
+          onerror="handleLogoFallback(this, 'splash-fallback')"
+        />
+        <svg id="splash-fallback" class="hidden w-24 h-24" style="color: var(--wd-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.97-3.05 9.18-7 10.5C8.05 21.18 5 16.97 5 12V6l7-3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.5l2 2 4-4" />
+        </svg>
+      </div>
+    </div>
+
+    <h1 class="splash-title text-3xl sm:text-4xl font-semibold tracking-[-0.03em] theme-ink">
+      WatchDog
+    </h1>
+    <p class="splash-sub text-xs sm:text-sm theme-muted mt-1.5 tracking-tight">
+      Autonomous Runtime Supervision
+    </p>
+
+    <div class="w-44 h-[2px] rounded-full overflow-hidden mt-7" style="background: var(--wd-border);">
+      <div class="splash-line-fill w-full h-full rounded-full"></div>
+    </div>
+  </div>
+
+  <!-- Frosted Glass Navigation Header -->
+  <header class="glass-bar sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-[11px] overflow-hidden shrink-0 flex items-center justify-center" style="border: 1px solid var(--wd-border); background: #0d0d10;">
           <img
-            src="watchdog.JPEG"
-            alt="WatchDog Logo"
+            id="nav-logo-img"
+            src="/watchdog.JPEG"
+            alt="WatchDog"
             class="w-full h-full object-cover"
-            onerror="this.style.display='none'; document.getElementById('fallback-paw').classList.remove('hidden');"
+            onerror="handleLogoFallback(this, 'nav-fallback')"
           />
-          <svg id="fallback-paw" class="hidden w-7 h-7 text-black" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="6.5" cy="9.5" r="2.2"/><circle cx="10" cy="6" r="2.2"/><circle cx="14" cy="6" r="2.2"/><circle cx="17.5" cy="9.5" r="2.2"/>
-            <path d="M12 11c-3.2 0-5.5 2.2-5.5 4.8 0 1.6 1.3 2.7 2.8 2.7 1 0 1.8-.4 2.7-.4s1.7.4 2.7.4c1.5 0 2.8-1.1 2.8-2.7 0-2.6-2.3-4.8-5.5-4.8z"/>
+          <svg id="nav-fallback" class="hidden w-5 h-5" style="color: var(--wd-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.97-3.05 9.18-7 10.5C8.05 21.18 5 16.97 5 12V6l7-3z" />
           </svg>
         </div>
-
-        <div>
-          <div class="flex items-center gap-2.5">
-            <h1 class="text-xl font-bold tracking-tight">
-              Watch<span style="color: #facc15;">Dog</span>
-            </h1>
-            <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-white border border-white/20">
-              Autonomous Runtime
-            </span>
-          </div>
-          <p class="text-xs text-indigo-100 mt-0.5 hidden md:block">Multi-file crash recovery, self-evolving immune tests &amp; AST security firewall</p>
+        <div class="flex items-center gap-2.5">
+          <span class="text-base font-semibold tracking-[-0.02em] theme-ink">WatchDog</span>
+          <span class="theme-muted opacity-40">/</span>
+          <span class="font-mono-code text-xs theme-muted">worker:8001</span>
         </div>
       </div>
 
-      <!-- Controls -->
+      <!-- Supervisor Controls -->
       <div class="flex items-center gap-2">
-        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/20 border border-white/15 text-xs mr-1">
-          <span id="ws-dot" class="live-dot w-2 h-2 rounded-full bg-[#facc15]"></span>
-          <span id="ws-status" class="font-medium text-white">Connecting...</span>
-        </div>
-
         <button
-          onclick="injectChaos()"
-          class="px-3.5 py-2 rounded-xl bg-white text-[#181c2e] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-all active:scale-95"
+          onclick="replayIntro()"
+          class="pill-btn hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium theme-muted hover:opacity-100"
+          style="border: 1px solid var(--wd-border);"
         >
-          🎲 Shuffle &amp; Inject Bug
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="5 3 19 12 5 21 5 3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Overview</span>
         </button>
 
         <button
-          onclick="testSecurityFirewall()"
-          class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-semibold transition-all active:scale-95"
+          id="btn-chaos"
+          onclick="triggerChaos()"
+          class="pill-btn accent-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm"
         >
-          🛡️ Test Firewall
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+          <span>Inject Fault</span>
         </button>
 
         <button
+          id="btn-firewall"
+          onclick="triggerFirewallTest()"
+          class="pill-btn theme-subcard inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full theme-ink text-xs font-medium"
+        >
+          <svg class="w-3.5 h-3.5" style="color: var(--wd-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.97-3.05 9.18-7 10.5C8.05 21.18 5 16.97 5 12V6l7-3z" />
+          </svg>
+          <span>Audit Firewall</span>
+        </button>
+
+        <button
+          id="btn-reset"
           onclick="triggerRollback()"
-          class="px-3.5 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-[#181c2e] text-xs font-bold shadow-sm transition-all active:scale-95"
+          class="pill-btn theme-subcard inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full theme-muted text-xs font-medium"
         >
-          ↺ Reset
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" />
+          </svg>
+          <span>Restore Baseline</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="max-w-6xl w-full mx-auto px-6 py-8 space-y-6 flex-1">
+  <main class="max-w-6xl mx-auto px-6 pt-8 space-y-6">
 
-    <!-- Chaos Vulnerability Briefing Banner (Appears when user clicks Shuffle & Inject Bug) -->
-    <section id="chaos-card" class="hidden rounded-2xl p-5 bg-amber-50 border-2 border-amber-300 shadow-xs transition-all">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-200 text-amber-950">
-              Chaos Fault Injected
-            </span>
-            <span id="chaos-exc" class="font-mono-code text-xs font-bold text-rose-700">ZeroDivisionError</span>
-            <span class="text-xs text-amber-800">in <code id="chaos-file" class="font-mono-code font-semibold">pricing_engine.py</code></span>
+    <!-- Status Overview & Telemetry Strip -->
+    <section class="theme-card rounded-3xl p-6 sm:p-8 reveal-1">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="flex items-start gap-4">
+          <div id="status-icon-box" class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 transition-all duration-300">
+            <svg id="status-svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5" />
+            </svg>
           </div>
-          <h3 id="chaos-title" class="text-base font-bold text-amber-950">Empty-Bag Average Price Division Crash</h3>
-          <p id="chaos-summary" class="text-xs text-amber-900"></p>
+
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="status-badge" class="text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                Operational
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-xs theme-muted">
+                <span id="ws-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span id="ws-label">Supervisor Stream Connected</span>
+              </span>
+            </div>
+
+            <h2 id="status-headline" class="text-lg sm:text-xl font-semibold tracking-[-0.02em] theme-ink">
+              Supervised runtime operational — zero unhandled exceptions.
+            </h2>
+            <p id="status-subtext" class="text-xs theme-muted leading-relaxed">
+              WatchDog is actively monitoring worker stderr, gating candidate patches through static AST inspection, and maintaining regression immunity.
+            </p>
+          </div>
         </div>
-        <div class="bg-white border border-amber-200 rounded-xl px-4 py-3 shrink-0 max-w-md">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">How to Trigger Crash on AETHER Store:</div>
-          <div id="chaos-trigger" class="text-xs font-semibold text-slate-900 mt-1"></div>
+
+        <!-- Telemetry Metrics -->
+        <div class="grid grid-cols-3 gap-3 shrink-0">
+          <div class="theme-subcard rounded-2xl px-4 py-3 min-w-[112px]">
+            <div class="text-[10px] font-medium uppercase tracking-[0.06em] theme-muted">Mean Recovery</div>
+            <div id="mttr-value" class="text-base sm:text-lg font-semibold tracking-tight theme-ink mt-0.5 tabular-nums">—</div>
+          </div>
+
+          <div class="theme-subcard rounded-2xl px-4 py-3 min-w-[112px]">
+            <div class="text-[10px] font-medium uppercase tracking-[0.06em] theme-muted">Regression Suite</div>
+            <div id="test-count-value" class="text-base sm:text-lg font-semibold tracking-tight theme-ink mt-0.5 tabular-nums">4 Tests</div>
+          </div>
+
+          <div class="theme-subcard rounded-2xl px-4 py-3 min-w-[112px]">
+            <div class="text-[10px] font-medium uppercase tracking-[0.06em] theme-muted">Audit Revision</div>
+            <div id="git-commit-value" class="font-mono-code text-xs sm:text-sm font-medium theme-ink mt-1">HEAD</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Fault Injection Notice -->
+      <div id="chaos-briefing" class="hidden mt-6 pt-6" style="border-top: 1px solid var(--wd-border);">
+        <div class="theme-subcard rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full" style="background: var(--wd-accent);"></span>
+              <span class="text-[11px] font-semibold uppercase tracking-[0.08em]" style="color: var(--wd-accent);">Active Fault Condition</span>
+              <span id="chaos-exc" class="font-mono-code text-[11px] px-2 py-0.5 rounded-md theme-subcard theme-ink"></span>
+            </div>
+            <h3 id="chaos-title" class="text-sm font-semibold tracking-tight theme-ink"></h3>
+            <p id="chaos-summary" class="text-xs theme-muted leading-relaxed"></p>
+            <div class="pt-1 text-xs theme-ink">
+              <span class="font-medium theme-muted">Reproduction path: </span>
+              <span id="chaos-trigger" class="font-medium"></span>
+            </div>
+          </div>
+
+          <a
+            href="http://127.0.0.1:8001"
+            target="_blank"
+            class="pill-btn accent-btn shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold shadow-sm"
+          >
+            <span>Open Supervised App</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10" />
+            </svg>
+          </a>
         </div>
       </div>
     </section>
 
-    <!-- Top Summary Banner + Live Metrics -->
-    <section class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-      <div class="flex items-start md:items-center gap-4">
-        <div id="status-icon-box" class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center text-xl font-bold shrink-0">
-          ✓
-        </div>
+    <!-- 4-Stage Autonomous Recovery Pipeline -->
+    <section class="theme-card rounded-3xl p-6 sm:p-8 reveal-2">
+      <div class="flex items-center justify-between mb-4">
         <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <span id="status-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-              HEALTHY
-            </span>
-            <span class="text-xs text-slate-400">Target: <code class="font-mono-code text-slate-600">127.0.0.1:8001</code></span>
-            <span id="git-badge" class="hidden text-xs font-mono-code px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-              git #—
-            </span>
-          </div>
-          <h2 id="headline-message" class="text-base md:text-lg font-semibold text-slate-900 mt-1">
-            WatchDog is guarding your multi-file storefront. Click "Shuffle &amp; Inject Bug" or trigger a crash in AETHER.
-          </h2>
+          <h3 class="text-sm font-semibold tracking-[-0.01em] theme-ink">Recovery Pipeline</h3>
+          <p class="text-xs theme-muted mt-0.5">Closed-loop exception capture, patch synthesis, AST verification, and atomic hot-swap</p>
         </div>
-      </div>
-
-      <!-- KPI Pills: MTTR + Immune Memory Bank -->
-      <div class="flex items-center gap-3 shrink-0">
-        <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-right">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Immune Memory</div>
-          <div class="text-xl font-bold text-emerald-600 mt-0.5"><span id="test-count-value">4</span> <span class="text-xs font-medium text-slate-500">Tests</span></div>
-        </div>
-
-        <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-right">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Healing Speed</div>
-          <div id="mttr-value" class="text-xl font-bold text-[#4e62b0] mt-0.5">—</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- STEP-BY-STEP VISUAL FLOW -->
-    <section>
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">How WatchDog Protects &amp; Heals Your App — Step by Step</h3>
-        <span id="step-counter" class="text-xs font-medium text-[#4e62b0]">Standing By</span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div id="step-1" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
-          <div class="flex items-center justify-between mb-3">
-            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">1</span>
-            <span id="step-1-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
-          </div>
-          <h4 class="font-semibold text-sm text-slate-900">Stack-Trace Intercept</h4>
-          <p id="step-1-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Pinpoints the exact root module and line number across multi-file imports.
-          </p>
-        </div>
-
-        <div id="step-2" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
-          <div class="flex items-center justify-between mb-3">
-            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">2</span>
-            <span id="step-2-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
-          </div>
-          <h4 class="font-semibold text-sm text-slate-900">Fix + Regression Test</h4>
-          <p id="step-2-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Synthesizes the code patch plus a new permanent Pytest unit test.
-          </p>
-        </div>
-
-        <div id="step-3" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
-          <div class="flex items-center justify-between mb-3">
-            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">3</span>
-            <span id="step-3-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
-          </div>
-          <h4 class="font-semibold text-sm text-slate-900">AST Firewall &amp; Sandbox</h4>
-          <p id="step-3-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Blocks dangerous shell calls via AST inspection, then runs Pytest in isolation.
-          </p>
-        </div>
-
-        <div id="step-4" class="step-card bg-white/70 rounded-2xl p-5 border-2 border-slate-200/80">
-          <div class="flex items-center justify-between mb-3">
-            <span class="w-7 h-7 rounded-lg bg-[#4e62b0]/10 text-[#4e62b0] font-bold text-xs flex items-center justify-center">4</span>
-            <span id="step-4-tag" class="text-[11px] font-semibold text-slate-400">Waiting</span>
-          </div>
-          <h4 class="font-semibold text-sm text-slate-900">Hot-Swap &amp; Git Audit</h4>
-          <p id="step-4-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Atomically replaces the module, grows the test suite, and logs a Git commit.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- PLAIN-ENGLISH EXPLANATION + BEFORE/AFTER CODE -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-      <!-- Plain-English Story Card (5 cols) -->
-      <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
-          <h3 class="font-semibold text-sm text-slate-900">Plain-English Incident Report</h3>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#facc15]"></span>
-        </div>
-
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">1. What Went Wrong</span>
-          <p id="explain-problem" class="text-sm text-slate-700 mt-1 leading-relaxed">
-            No active incidents. Click <strong>Shuffle &amp; Inject Bug</strong> in the header to load a randomized production vulnerability.
-          </p>
-        </div>
-
-        <div class="pt-3 border-t border-slate-100">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-[#4e62b0]">2. Why It Happened (Root Cause)</span>
-          <p id="explain-cause" class="text-sm text-slate-700 mt-1 leading-relaxed">
-            Waiting for WatchDog to inspect a crash traceback...
-          </p>
-        </div>
-
-        <div class="pt-3 border-t border-slate-100">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">3. How WatchDog Responded</span>
-          <p id="explain-fix" class="text-sm text-slate-700 mt-1 leading-relaxed">
-            Once healed or blocked, a clear summary of the runtime decision will appear here.
-          </p>
-        </div>
-
-        <div id="regression-box" class="hidden pt-3 border-t border-slate-100">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">4. New Auto-Generated Regression Test</span>
-          <pre id="regression-code" class="font-mono-code text-[11px] bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 rounded-xl p-3 mt-1.5 overflow-x-auto whitespace-pre"></pre>
-        </div>
-      </div>
-
-      <!-- Clean Before vs After Code Comparison (7 cols) -->
-      <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
-          <div>
-            <h3 class="font-semibold text-sm text-slate-900">Code Comparison (Before vs. Candidate Patch)</h3>
-            <p id="file-location" class="text-xs text-slate-400 mt-0.5">Target module: target_app/pricing_engine.py</p>
-          </div>
-          <span id="sandbox-pill" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Pytest Verified ✓
+        <div class="flex items-center gap-2">
+          <span id="verification-pill" class="hidden text-[11px] font-medium px-2.5 py-1 rounded-full"></span>
+          <span id="step-counter" class="theme-subcard text-xs font-medium theme-muted px-3 py-1 rounded-full">
+            Standing By
           </span>
         </div>
+      </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Before (Broken Module)</span>
-            </div>
-            <pre id="code-before" class="font-mono-code text-[11px] leading-relaxed bg-rose-50/50 border border-rose-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre"># Waiting for crash capture...</pre>
-          </div>
+      <!-- Hairline Track -->
+      <div class="w-full h-[3px] rounded-full overflow-hidden mb-5" style="background: var(--wd-border);">
+        <div id="track-fill" class="h-full w-0 rounded-full" style="background: var(--wd-accent);"></div>
+      </div>
 
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span id="after-label" class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">After (Healed Module)</span>
-            </div>
-            <pre id="code-after" class="font-mono-code text-[11px] leading-relaxed bg-emerald-50/50 border border-emerald-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre"># Verified fix will appear here...</pre>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div id="step-card-1" class="pipeline-step rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-medium theme-muted">01</span>
+            <span id="step-badge-1" class="theme-subcard text-[11px] font-medium px-2 py-0.5 rounded-full theme-muted">Watching</span>
           </div>
+          <h4 class="text-xs font-semibold theme-ink">Crash Interception</h4>
+          <p id="step-desc-1" class="text-xs theme-muted mt-1 leading-relaxed">
+            Tracing live stderr across entrypoints and service modules.
+          </p>
+        </div>
+
+        <div id="step-card-2" class="pipeline-step rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-medium theme-muted">02</span>
+            <span id="step-badge-2" class="theme-subcard text-[11px] font-medium px-2 py-0.5 rounded-full theme-muted">Idle</span>
+          </div>
+          <h4 class="text-xs font-semibold theme-ink">Patch &amp; Test Synthesis</h4>
+          <p id="step-desc-2" class="text-xs theme-muted mt-1 leading-relaxed">
+            Generates repaired module and targeted regression test.
+          </p>
+        </div>
+
+        <div id="step-card-3" class="pipeline-step rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-medium theme-muted">03</span>
+            <span id="step-badge-3" class="theme-subcard text-[11px] font-medium px-2 py-0.5 rounded-full theme-muted">Idle</span>
+          </div>
+          <h4 class="text-xs font-semibold theme-ink">AST Firewall &amp; Sandbox</h4>
+          <p id="step-desc-3" class="text-xs theme-muted mt-1 leading-relaxed">
+            Blocks unsafe calls and executes pytest suite in isolation.
+          </p>
+        </div>
+
+        <div id="step-card-4" class="pipeline-step rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-medium theme-muted">04</span>
+            <span id="step-badge-4" class="theme-subcard text-[11px] font-medium px-2 py-0.5 rounded-full theme-muted">Idle</span>
+          </div>
+          <h4 class="text-xs font-semibold theme-ink">Atomic Hot-Swap</h4>
+          <p id="step-desc-4" class="text-xs theme-muted mt-1 leading-relaxed">
+            Commits audit trail, updates suite, and reloads live worker.
+          </p>
         </div>
       </div>
     </section>
 
-    <!-- Compact Activity Log -->
-    <section class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
-      <div class="flex items-center justify-between mb-2.5">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Activity Feed</h3>
-        <span class="text-[11px] text-slate-400">Real-time WebSocket stream</span>
+    <!-- Incident Diagnosis -->
+    <section class="theme-card rounded-3xl p-6 sm:p-8 reveal-3">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-sm font-semibold tracking-[-0.01em] theme-ink">Incident Diagnosis</h3>
+          <p class="text-xs theme-muted mt-0.5">Structured root-cause summary synthesized from runtime traceback and verified patch</p>
+        </div>
+        <span id="incident-file-pill" class="theme-subcard font-mono-code text-[11px] px-2.5 py-1 rounded-lg theme-muted">
+          pricing_engine.py
+        </span>
       </div>
-      <div id="event-log" class="font-mono-code text-xs text-slate-600 space-y-1.5 max-h-36 overflow-y-auto">
-        <div class="text-slate-400">Initializing WatchDog telemetry stream...</div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div class="theme-subcard rounded-2xl p-4">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] theme-muted mb-1.5">01 · Exception</div>
+          <p id="plain-what" class="text-xs theme-ink leading-relaxed">
+            No active incident. All monitored endpoints are responding normally.
+          </p>
+        </div>
+        <div class="theme-subcard rounded-2xl p-4">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] theme-muted mb-1.5">02 · Root Cause</div>
+          <p id="plain-why" class="text-xs theme-ink leading-relaxed">
+            Awaiting runtime traceback telemetry from supervised process.
+          </p>
+        </div>
+        <div class="theme-subcard rounded-2xl p-4">
+          <div class="text-[10px] font-semibold uppercase tracking-[0.08em] theme-muted mb-1.5">03 · Resolution</div>
+          <p id="plain-fix" class="text-xs theme-ink leading-relaxed">
+            Standing by to synthesize, verify, and deploy a verified fix.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Source Verification -->
+    <section class="theme-card rounded-3xl p-6 sm:p-8 reveal-4">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-sm font-semibold tracking-[-0.01em] theme-ink">Source Verification</h3>
+          <p class="text-xs theme-muted mt-0.5">Side-by-side comparison between captured failing module and sandbox-verified replacement</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-2xl overflow-hidden bg-[#121215]" style="border: 1px solid var(--wd-border);">
+          <div class="px-4 py-2.5 bg-[#19191d] border-b border-white/[0.07] flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#ff5f57]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#febc2e]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#28c840]"></span>
+            </div>
+            <span class="font-mono-code text-[11px] text-neutral-400">captured_fault.py</span>
+          </div>
+          <pre id="code-before" class="font-mono-code text-[11px] leading-relaxed text-neutral-300 p-4 overflow-x-auto max-h-80 whitespace-pre"># Awaiting runtime exception telemetry...</pre>
+        </div>
+
+        <div class="rounded-2xl overflow-hidden bg-[#121215]" style="border: 1px solid var(--wd-border);">
+          <div class="px-4 py-2.5 bg-[#19191d] border-b border-white/[0.07] flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#ff5f57]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#febc2e]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#28c840]"></span>
+            </div>
+            <span id="after-label" class="font-mono-code text-[11px] text-emerald-400">verified_patch.py</span>
+          </div>
+          <pre id="code-after" class="font-mono-code text-[11px] leading-relaxed text-emerald-300/95 p-4 overflow-x-auto max-h-80 whitespace-pre"># Verified replacement will appear here after sandbox approval...</pre>
+        </div>
       </div>
     </section>
 
   </main>
 
   <script>
-    let ws = null;
+    const API_BASE = 'http://127.0.0.1:8000';
+    const WS_URL = 'ws://127.0.0.1:8000/ws';
+    let lastTestCount = 4;
 
-    function setStepState(stepNum, state, tagText, descText) {
-      const card = document.getElementById(`step-${stepNum}`);
-      const tag = document.getElementById(`step-${stepNum}-tag`);
-      const desc = document.getElementById(`step-${stepNum}-desc`);
+    // Extract the richest non-white, non-black brand color from watchdog.JPEG while keeping the sleek dark obsidian canvas
+    function extractLogoAccent(img) {
+      try {
+        const canvas = document.createElement('canvas');
+        const size = 96;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
 
-      card.classList.remove('step-active', 'step-done', 'step-error');
-      tag.className = 'text-[11px] font-semibold';
+        let bestScore = -1;
+        let accR = 229, accG = 169, accB = 60;
+
+        for (let y = 8; y < size - 8; y++) {
+          for (let x = 8; x < size - 8; x++) {
+            const idx = (y * size + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            const sat = maxC - minC;
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+            // Ignore pure white or near-black pixels; pick the true vibrant color of the logo mark
+            if (lum > 0.18 && lum < 0.88 && sat > 35) {
+              const score = sat * 2.0 + (1 - Math.abs(lum - 0.55)) * 40;
+              if (score > bestScore) {
+                bestScore = score;
+                accR = r; accG = g; accB = b;
+              }
+            }
+          }
+        }
+
+        const root = document.documentElement.style;
+        const accLum = (0.299 * accR + 0.587 * accG + 0.114 * accB) / 255;
+        root.setProperty('--wd-accent', `rgb(${accR}, ${accG}, ${accB})`);
+        root.setProperty('--wd-accent-soft', `rgba(${accR}, ${accG}, ${accB}, 0.15)`);
+        root.setProperty('--wd-accent-glow', `rgba(${accR}, ${accG}, ${accB}, 0.30)`);
+        root.setProperty('--wd-accent-contrast', accLum > 0.55 ? '#09090b' : '#ffffff');
+      } catch (_) {
+        // Keep default warm gold accent on dark obsidian
+      }
+    }
+
+    function handleLogoFallback(img, fallbackSvgId) {
+      img.style.display = 'none';
+      const svg = document.getElementById(fallbackSvgId);
+      if (svg) svg.classList.remove('hidden');
+    }
+
+    function dismissSplash() {
+      const splash = document.getElementById('boot-splash');
+      if (splash) splash.classList.add('splash-hidden');
+    }
+
+    function replayIntro() {
+      const splash = document.getElementById('boot-splash');
+      if (!splash) return;
+      splash.classList.remove('splash-hidden');
+      setTimeout(dismissSplash, 1900);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(dismissSplash, 1900);
+    });
+
+    function setTrack(percent, customBg) {
+      const fill = document.getElementById('track-fill');
+      fill.style.width = `${percent}%`;
+      fill.style.backgroundColor = customBg || 'var(--wd-accent)';
+    }
+
+    function setStepState(stepNum, state, badgeText, descText) {
+      const card = document.getElementById(`step-card-${stepNum}`);
+      const badge = document.getElementById(`step-badge-${stepNum}`);
+      const desc = document.getElementById(`step-desc-${stepNum}`);
+
+      card.classList.remove('state-active', 'state-done', 'state-error', 'shimmer-active');
 
       if (state === 'active') {
-        card.classList.add('step-active');
-        tag.classList.add('text-[#4e62b0]');
+        card.className = 'pipeline-step state-active shimmer-active rounded-2xl p-4';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full accent-btn';
       } else if (state === 'done') {
-        card.classList.add('step-done');
-        tag.classList.add('text-emerald-600');
+        card.className = 'pipeline-step state-done rounded-2xl p-4';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400';
       } else if (state === 'error') {
-        card.classList.add('step-error');
-        tag.classList.add('text-rose-600');
+        card.className = 'pipeline-step state-error rounded-2xl p-4';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400';
       } else {
-        tag.classList.add('text-slate-400');
+        card.className = 'pipeline-step rounded-2xl p-4';
+        badge.className = 'theme-subcard text-[11px] font-medium px-2 py-0.5 rounded-full theme-muted';
       }
 
-      if (tagText) tag.textContent = tagText;
+      badge.textContent = badgeText;
       if (descText) desc.textContent = descText;
     }
 
-    function resetSteps() {
-      setStepState(1, 'idle', 'Waiting', 'Pinpoints the exact root module and line number across multi-file imports.');
-      setStepState(2, 'idle', 'Waiting', 'Synthesizes the code patch plus a new permanent Pytest unit test.');
-      setStepState(3, 'idle', 'Waiting', 'Blocks dangerous shell calls via AST inspection, then runs Pytest in isolation.');
-      setStepState(4, 'idle', 'Waiting', 'Atomically replaces the module, grows the test suite, and logs a Git commit.');
-      document.getElementById('step-counter').textContent = 'Standing By';
-      document.getElementById('sandbox-pill').classList.add('hidden');
-      document.getElementById('after-label').textContent = 'After (Healed Module)';
-      document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-600';
-      document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-emerald-50/50 border border-emerald-200/80 text-slate-800 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
+    function setStatusIcon(mode) {
+      const box = document.getElementById('status-icon-box');
+      const svg = document.getElementById('status-svg');
+
+      if (mode === 'healthy') {
+        box.className = 'w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 transition-all duration-300';
+        svg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5" />';
+      } else if (mode === 'working') {
+        box.className = 'w-11 h-11 rounded-2xl accent-pill flex items-center justify-center shrink-0 transition-all duration-300';
+        svg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2" /><circle cx="12" cy="12" r="9" />';
+      } else if (mode === 'warning') {
+        box.className = 'w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 transition-all duration-300';
+        svg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />';
+      } else if (mode === 'error') {
+        box.className = 'w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0 transition-all duration-300';
+        svg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.97-3.05 9.18-7 10.5C8.05 21.18 5 16.97 5 12V6l7-3z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 9l-6 6m0-6l6 6" />';
+      }
     }
 
-    function appendLog(msg) {
-      const log = document.getElementById('event-log');
-      const time = new Date().toLocaleTimeString();
-      const row = document.createElement('div');
-      row.textContent = `[${time}] ${msg}`;
-      log.prepend(row);
-    }
-
-    function updateDashboard(event) {
-      const status = event.status || 'HEALTHY';
-      const badge = document.getElementById('status-badge');
-      const iconBox = document.getElementById('status-icon-box');
-      const headline = document.getElementById('headline-message');
-      const pill = document.getElementById('sandbox-pill');
-
-      appendLog(`${status}: ${event.message}`);
-      headline.textContent = event.message;
-
+    function updateMetrics(event) {
       if (typeof event.test_count === 'number') {
-        document.getElementById('test-count-value').textContent = event.test_count;
+        const el = document.getElementById('test-count-value');
+        el.textContent = `${event.test_count} Tests`;
+        if (event.test_count > lastTestCount) {
+          el.classList.remove('number-spring');
+          void el.offsetWidth;
+          el.classList.add('number-spring');
+        }
+        lastTestCount = event.test_count;
       }
-
+      if (typeof event.mttr_ms === 'number' && event.mttr_ms > 0) {
+        document.getElementById('mttr-value').textContent = `${(event.mttr_ms / 1000).toFixed(2)}s`;
+      }
       if (event.git_commit) {
-        const gitBadge = document.getElementById('git-badge');
-        gitBadge.textContent = `git #${event.git_commit}`;
-        gitBadge.classList.remove('hidden');
+        document.getElementById('git-commit-value').textContent = event.git_commit;
       }
+    }
+
+    function renderEvent(event) {
+      updateMetrics(event);
+
+      const status = event.status;
+      const badge = document.getElementById('status-badge');
+      const headline = document.getElementById('status-headline');
+      const subtext = document.getElementById('status-subtext');
+      const pill = document.getElementById('verification-pill');
 
       if (event.chaos) {
-        document.getElementById('chaos-card').classList.remove('hidden');
+        const box = document.getElementById('chaos-briefing');
+        box.classList.remove('hidden');
         document.getElementById('chaos-exc').textContent = event.chaos.exception_type;
-        document.getElementById('chaos-file').textContent = event.chaos.target_file;
         document.getElementById('chaos-title').textContent = event.chaos.title;
         document.getElementById('chaos-summary').textContent = event.chaos.vulnerability_summary;
         document.getElementById('chaos-trigger').textContent = event.chaos.how_to_trigger;
       }
 
-      if (status === 'HEALTHY' || status === 'ROLLBACK_TRIGGERED') {
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800';
-        badge.textContent = status;
-        iconBox.className = 'w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center text-xl font-bold shrink-0';
-        iconBox.textContent = '✓';
-        resetSteps();
-        if (status === 'ROLLBACK_TRIGGERED') {
-          document.getElementById('chaos-card').classList.add('hidden');
-          document.getElementById('regression-box').classList.add('hidden');
-          document.getElementById('git-badge').classList.add('hidden');
-          document.getElementById('mttr-value').textContent = '—';
-          document.getElementById('explain-problem').textContent = 'Demo reset! Original bugs and 4-test baseline restored.';
-          document.getElementById('explain-cause').textContent = 'Waiting for WatchDog to inspect a crash traceback...';
-          document.getElementById('explain-fix').textContent = 'Once healed or blocked, a clear summary of the runtime decision will appear here.';
-          document.getElementById('code-before').textContent = '# Waiting for crash capture...';
-          document.getElementById('code-after').textContent = '# Verified fix will appear here...';
-        }
-      } else if (status === 'CRASH_DETECTED') {
-        resetSteps();
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800';
-        badge.textContent = 'CRASH DETECTED';
-        iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
-        iconBox.textContent = '!';
-
-        document.getElementById('step-counter').textContent = 'Step 1 of 4';
-        setStepState(1, 'active', 'Caught!', event.crash ? `${event.crash.exception_type} in ${event.crash.file_path}:${event.crash.line_number}` : 'Crash captured');
-      } else if (status === 'GENERATING_PATCH') {
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800';
-        badge.textContent = 'AI SYNTHESIZING';
-        iconBox.className = 'w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center text-xl font-bold shrink-0';
-        iconBox.textContent = '⚙';
-
-        document.getElementById('step-counter').textContent = 'Step 2 of 4';
-        setStepState(1, 'done', 'Done ✓');
-        setStepState(2, 'active', 'Working...', event.message);
-      } else if (status === 'SANDBOX_TESTING') {
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800';
-        badge.textContent = 'FIREWALL & SANDBOX';
-
-        document.getElementById('step-counter').textContent = 'Step 3 of 4';
-        setStepState(1, 'done', 'Done ✓');
-        setStepState(2, 'done', 'Done ✓', event.patch ? event.patch.fix_summary : 'Patch + test generated');
-        setStepState(3, 'active', 'Scanning...', 'Running AST Security Firewall & Pytest...');
-      } else if (status === 'HOT_SWAPPED') {
-        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#4e62b0] text-white';
-        badge.textContent = 'HEALED & IMMUNE';
-        iconBox.className = 'w-12 h-12 rounded-2xl bg-[#4e62b0]/10 border border-[#4e62b0]/30 text-[#4e62b0] flex items-center justify-center text-xl font-bold shrink-0';
-        iconBox.textContent = '★';
-
-        document.getElementById('step-counter').textContent = 'All 4 Steps Complete ✓';
-        setStepState(1, 'done', 'Done ✓');
-        setStepState(2, 'done', 'Done ✓');
-        setStepState(3, 'done', 'Passed ✓', 'AST Firewall & Pytest passed safely.');
-        setStepState(4, 'done', 'Live ✓', `Suite grew to ${event.test_count} tests + Git audit logged.`);
-
-        pill.textContent = `AST + ${event.test_count} Tests Verified ✓`;
-        pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
-        pill.classList.remove('hidden');
-
-        if (event.mttr_ms != null) {
-          document.getElementById('mttr-value').textContent = `${(event.mttr_ms / 1000).toFixed(2)}s`;
-        }
-     } else if (status === 'FAILED') {
-     const isSecurityBlock = (event.message || '').includes('SECURITY FIREWALL');
-     badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-600 text-white';
-     badge.textContent = isSecurityBlock ? 'SECURITY BLOCKED' : 'PATCH REJECTED';
-     iconBox.className = 'w-12 h-12 rounded-2xl bg-rose-50 border border-rose-300 text-rose-600 flex items-center justify-center text-xl font-bold shrink-0';
-     iconBox.textContent = isSecurityBlock ? '🛡️' : '✕';
-
-     document.getElementById('step-counter').textContent = isSecurityBlock ? 'Blocked at Step 3 (Firewall)' : 'Failed Sandbox Tests';
-     setStepState(1, 'done', 'Done ✓', isSecurityBlock ? 'Untrusted AI candidate intercepted.' : 'Crash captured.');
-     setStepState(2, 'done', 'Done ✓', isSecurityBlock ? 'Malicious payload generated.' : 'Candidate fix generated.');
-     setStepState(3, 'error', isSecurityBlock ? 'BLOCKED ✕' : 'FAILED ✕', event.message);
-     setStepState(4, 'idle', 'Protected', 'Deployment aborted — live storefront untouched.');
-
-     pill.textContent = isSecurityBlock ? 'Blocked by AST Firewall ✕' : 'Failed Pytest Sandbox ✕';
-     pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-     pill.classList.remove('hidden');
-
-     document.getElementById('after-label').textContent = 'Rejected Candidate';
-     document.getElementById('after-label').className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600';
-     document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed bg-rose-50/70 border border-rose-300 text-rose-950 rounded-xl p-3.5 overflow-x-auto max-h-80 whitespace-pre';
-   }
-
       if (event.crash) {
-        document.getElementById('file-location').textContent = `Root module: target_app/${event.crash.file_path} (Line ${event.crash.line_number})`;
-        document.getElementById('explain-problem').innerHTML =
-          `<strong class="text-rose-700">${event.crash.exception_type}</strong> in <code class="font-mono-code text-xs">${event.crash.file_path}</code>: <code class="font-mono-code bg-rose-50 text-rose-800 px-1.5 py-0.5 rounded text-xs">${event.crash.error_message}</code>`;
+        document.getElementById('incident-file-pill').textContent = `${event.crash.file_path}:${event.crash.line_number}`;
+        document.getElementById('plain-what').textContent = `${event.crash.exception_type} in ${event.crash.file_path}: ${event.crash.error_message}`;
         if (event.crash.source_code) {
           document.getElementById('code-before').textContent = event.crash.source_code;
         }
       }
 
       if (event.patch) {
-        document.getElementById('explain-cause').textContent = event.patch.root_cause;
-        document.getElementById('explain-fix').textContent = event.patch.fix_summary;
+        document.getElementById('plain-why').textContent = event.patch.root_cause;
+        document.getElementById('plain-fix').textContent = event.patch.fix_summary;
         if (event.patch.patched_code) {
           document.getElementById('code-after').textContent = event.patch.patched_code;
         }
-        if (event.patch.regression_test && event.patch.regression_test.trim()) {
-          document.getElementById('regression-box').classList.remove('hidden');
-          document.getElementById('regression-code').textContent = event.patch.regression_test;
+      }
+
+      if (status === 'HEALTHY' || status === 'ROLLBACK_TRIGGERED') {
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        badge.textContent = status === 'ROLLBACK_TRIGGERED' ? 'Restored' : 'Operational';
+        setStatusIcon('healthy');
+        headline.textContent = status === 'ROLLBACK_TRIGGERED'
+          ? 'Baseline module and regression test suite restored.'
+          : 'Supervised runtime operational — zero unhandled exceptions.';
+        document.getElementById('step-counter').textContent = 'Standing By';
+        pill.classList.add('hidden');
+        setTrack(100, '#34c759');
+
+        setStepState(1, 'idle', 'Watching', 'Tracing live stderr across entrypoints and service modules.');
+        setStepState(2, 'idle', 'Idle', 'Generates repaired module and targeted regression test.');
+        setStepState(3, 'idle', 'Idle', 'Blocks unsafe calls and executes pytest suite in isolation.');
+        setStepState(4, 'idle', 'Idle', 'Commits audit trail, updates suite, and reloads live worker.');
+
+        if (status === 'ROLLBACK_TRIGGERED') {
+          document.getElementById('chaos-briefing').classList.add('hidden');
+          document.getElementById('mttr-value').textContent = '—';
+          document.getElementById('plain-what').textContent = 'Baseline restored cleanly.';
+          document.getElementById('plain-why').textContent = 'Pristine service module and 4-test suite active.';
+          document.getElementById('plain-fix').textContent = 'Supervisor standing by for runtime telemetry.';
         }
+      } else if (status === 'CRASH_DETECTED') {
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30';
+        badge.textContent = 'Fault Intercepted';
+        setStatusIcon('warning');
+        headline.textContent = event.message;
+        document.getElementById('step-counter').textContent = 'Step 1 of 4';
+        setTrack(25);
+
+        setStepState(1, 'done', 'Captured', event.message);
+        setStepState(2, 'active', 'Synthesizing', 'Isolating traceback context for patch synthesis...');
+        setStepState(3, 'idle', 'Queued', 'Awaiting candidate patch.');
+        setStepState(4, 'idle', 'Queued', 'Awaiting sandbox approval.');
+      } else if (status === 'GENERATING_PATCH') {
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full accent-btn';
+        badge.textContent = 'Synthesizing';
+        setStatusIcon('working');
+        headline.textContent = event.message;
+        document.getElementById('step-counter').textContent = 'Step 2 of 4';
+        setTrack(50);
+
+        setStepState(1, 'done', 'Captured', 'Crash context isolated.');
+        setStepState(2, 'active', 'Working', event.message);
+        setStepState(3, 'idle', 'Queued', 'Ready to run AST & pytest checks.');
+        setStepState(4, 'idle', 'Queued', 'Ready for atomic deployment.');
+      } else if (status === 'SANDBOX_TESTING') {
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full accent-btn';
+        badge.textContent = 'Verifying';
+        setStatusIcon('working');
+        headline.textContent = event.message;
+        document.getElementById('step-counter').textContent = 'Step 3 of 4';
+        setTrack(75);
+
+        setStepState(1, 'done', 'Captured', 'Crash context isolated.');
+        setStepState(2, 'done', 'Synthesized', 'Patch & regression test ready.');
+        setStepState(3, 'active', 'Testing', event.message);
+        setStepState(4, 'idle', 'Queued', 'Awaiting green test suite.');
+      } else if (status === 'HOT_SWAPPED') {
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        badge.textContent = 'Healed & Immune';
+        setStatusIcon('healthy');
+        headline.textContent = event.message;
+        subtext.textContent = 'Service hot-swapped with zero downtime and permanently immunized against this regression.';
+        document.getElementById('step-counter').textContent = 'Complete · 4/4';
+        setTrack(100, '#34c759');
+
+        setStepState(1, 'done', 'Captured', 'Crash intercepted in real time.');
+        setStepState(2, 'done', 'Synthesized', 'Clean module & test generated.');
+        setStepState(3, 'done', 'Verified', 'AST Firewall + pytest suite passed.');
+        setStepState(4, 'done', 'Deployed', `Hot-swapped in ${event.mttr_ms || 0}ms.`);
+
+        pill.textContent = 'Verified & Live';
+        pill.className = 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        pill.classList.remove('hidden');
+
+        document.getElementById('after-label').textContent = 'verified_patch.py';
+        document.getElementById('after-label').className = 'font-mono-code text-[11px] text-emerald-400';
+        document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed text-emerald-300/95 p-4 overflow-x-auto max-h-80 whitespace-pre';
+      } else if (status === 'FAILED') {
+        const isSecurityBlock = (event.message || '').includes('SECURITY FIREWALL');
+        badge.className = 'text-[11px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        badge.textContent = isSecurityBlock ? 'Firewall Blocked' : 'Patch Rejected';
+        setStatusIcon('error');
+        headline.textContent = event.message;
+        document.getElementById('step-counter').textContent = isSecurityBlock ? 'Blocked at Step 03' : 'Sandbox Rejected';
+        setTrack(75, '#ff453a');
+
+        setStepState(1, 'done', 'Captured', isSecurityBlock ? 'Untrusted candidate intercepted.' : 'Crash captured.');
+        setStepState(2, 'done', 'Generated', isSecurityBlock ? 'Candidate payload inspected.' : 'Candidate fix generated.');
+        setStepState(3, 'error', isSecurityBlock ? 'Blocked' : 'Failed', event.message);
+        setStepState(4, 'idle', 'Protected', 'Deployment aborted — live service untouched.');
+
+        pill.textContent = isSecurityBlock ? 'AST Firewall Blocked' : 'Pytest Verification Failed';
+        pill.className = 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        pill.classList.remove('hidden');
+
+        document.getElementById('after-label').textContent = 'rejected_candidate.py';
+        document.getElementById('after-label').className = 'font-mono-code text-[11px] text-rose-400';
+        document.getElementById('code-after').className = 'font-mono-code text-[11px] leading-relaxed text-rose-300 p-4 overflow-x-auto max-h-80 whitespace-pre';
       }
     }
 
     function connectWebSocket() {
-      const wsDot = document.getElementById('ws-dot');
-      const wsStatus = document.getElementById('ws-status');
-
-      ws = new WebSocket('ws://127.0.0.1:8000/ws');
+      const dot = document.getElementById('ws-dot');
+      const label = document.getElementById('ws-label');
+      const ws = new WebSocket(WS_URL);
 
       ws.onopen = () => {
-        wsDot.className = 'live-dot w-2 h-2 rounded-full bg-[#facc15]';
-        wsStatus.textContent = 'WatchDog Active';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        label.textContent = 'Supervisor Stream Connected';
       };
 
       ws.onmessage = (msg) => {
         try {
           const event = JSON.parse(msg.data);
-          updateDashboard(event);
+          renderEvent(event);
         } catch (err) {
-          console.error('Invalid telemetry message:', err);
+          console.error('Telemetry parse error:', err);
         }
       };
 
       ws.onclose = () => {
-        wsDot.className = 'w-2 h-2 rounded-full bg-rose-400';
-        wsStatus.textContent = 'Reconnecting...';
-        setTimeout(connectWebSocket, 2000);
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        label.textContent = 'Reconnecting stream...';
+        setTimeout(connectWebSocket, 1500);
       };
     }
 
-    async function injectChaos() {
+    async function triggerChaos() {
+      const btn = document.getElementById('btn-chaos');
+      btn.disabled = true;
+      btn.style.opacity = '0.7';
       try {
-        await fetch('http://127.0.0.1:8000/inject-chaos', { method: 'POST' });
-      } catch (err) {
-        alert('Could not reach WatchDog server on port 8000.');
+        await fetch(`${API_BASE}/inject-chaos`, { method: 'POST' });
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = '1';
       }
     }
 
-    async function testSecurityFirewall() {
+    async function triggerFirewallTest() {
+      const btn = document.getElementById('btn-firewall');
+      btn.disabled = true;
+      btn.style.opacity = '0.7';
       try {
-        await fetch('http://127.0.0.1:8000/simulate-rogue-patch', { method: 'POST' });
-      } catch (err) {
-        alert('Could not reach WatchDog server on port 8000.');
+        await fetch(`${API_BASE}/simulate-rogue-patch`, { method: 'POST' });
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = '1';
       }
     }
 
     async function triggerRollback() {
+      const btn = document.getElementById('btn-reset');
+      btn.disabled = true;
+      btn.style.opacity = '0.7';
       try {
-        await fetch('http://127.0.0.1:8000/rollback', { method: 'POST' });
-      } catch (err) {
-        alert('Could not reach WatchDog server on port 8000.');
+        await fetch(`${API_BASE}/rollback`, { method: 'POST' });
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = '1';
       }
     }
 

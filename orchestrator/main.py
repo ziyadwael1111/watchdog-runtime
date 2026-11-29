@@ -6,8 +6,8 @@ import random
 import time
 from typing import AsyncGenerator
 import uuid
-
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from orchestrator.deployer import AtomicDeployer
@@ -24,28 +24,56 @@ from orchestrator.watchdog import AppWatchdog
 
 TARGET_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "target_app"))
 
-CHAOS_SCENARIOS: list[tuple[ChaosScenario, str]] = [
-    (
-        ChaosScenario(
-            id="empty-bag-div",
-            title="Empty-Bag Average Price Division Crash",
-            exception_type="ZeroDivisionError",
-            target_file="pricing_engine.py",
-            vulnerability_summary="calculate_checkout() divides total_price by item_count without checking if item_count == 0.",
-            how_to_trigger="Open AETHER → click Bag → click 'Clear all' (0 items) → click 'Complete Checkout'.",
-        ),
-        '''from __future__ import annotations
+BASE_ENGINE = '''from __future__ import annotations
 
 
-def calculate_checkout(total_price: float, item_count: int) -> dict[str, float | int]:
-    average_price = total_price / item_count
-    return {"average_price": average_price, "item_count": item_count}
+def calculate_checkout(
+    total_price: float,
+    item_count: int,
+    shipping_zone: str = "UK",
+    currency: str = "GBP",
+    gift_wrap: bool = False,
+    student_email: str = "",
+) -> dict[str, float | int | str]:
+    shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0, "EXPRESS": 35.0}
+    fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}
+
+    shipping_cost = shipping_rates.get(shipping_zone, 0.0)
+    wrap_fee = 12.0 if gift_wrap else 0.0
+    student_discount = 0.10 if student_email.strip().endswith(".ac.uk") else 0.0
+
+    discounted_subtotal = total_price * (1.0 - student_discount)
+    grand_total_gbp = discounted_subtotal + shipping_cost + wrap_fee
+    converted_total = grand_total_gbp * fx_rates.get(currency, 1.0)
+    average_price = converted_total / item_count if item_count > 0 else 0.0
+
+    return {
+        "average_price": round(average_price, 2),
+        "final_total": round(converted_total, 2),
+        "item_count": item_count,
+        "currency": currency,
+    }
 
 
 def lookup_discount(code: str) -> dict[str, int]:
     discounts = {"SAVE10": 10, "SAVE20": 20}
     return {"discount_percent": discounts.get(code, 0)}
-''',
+'''
+
+CHAOS_SCENARIOS: list[tuple[ChaosScenario, str]] = [
+    (
+        ChaosScenario(
+            id="empty-bag-zero-div",
+            title="Empty-Bag Unit Price Division Crash",
+            exception_type="ZeroDivisionError",
+            target_file="pricing_engine.py",
+            vulnerability_summary="calculate_checkout() divides converted_total by item_count without guarding against an empty 0-item bag.",
+            how_to_trigger="Open AETHER → click Bag → click 'Clear all' (0 items) → click 'Complete Checkout'.",
+        ),
+        BASE_ENGINE.replace(
+            "average_price = converted_total / item_count if item_count > 0 else 0.0",
+            "average_price = converted_total / item_count",
+        ),
     ),
     (
         ChaosScenario(
@@ -53,95 +81,97 @@ def lookup_discount(code: str) -> dict[str, int]:
             title="Unvalidated Promo Code Dictionary Lookup",
             exception_type="KeyError",
             target_file="pricing_engine.py",
-            vulnerability_summary="lookup_discount() uses direct bracket indexing discounts[code] instead of safe .get(), crashing on unknown codes.",
-            how_to_trigger="Open AETHER → click Bag → click 'VIP50' (or type any unknown promo code) → click 'Apply'.",
+            vulnerability_summary="lookup_discount() uses direct dictionary indexing discounts[code] instead of .get(), crashing on unknown codes.",
+            how_to_trigger="Open AETHER → click Bag → click 'VIP50' (or type any custom code) → click 'Apply'.",
         ),
-        '''from __future__ import annotations
-
-
-def calculate_checkout(total_price: float, item_count: int) -> dict[str, float | int]:
-    average_price = total_price / item_count if item_count > 0 else 0.0
-    return {"average_price": average_price, "item_count": item_count}
-
-
-def lookup_discount(code: str) -> dict[str, int]:
-    discounts = {"SAVE10": 10, "SAVE20": 20}
-    return {"discount_percent": discounts[code]}
-''',
+        BASE_ENGINE.replace(
+            'return {"discount_percent": discounts.get(code, 0)}',
+            'return {"discount_percent": discounts[code]}',
+        ),
     ),
     (
         ChaosScenario(
-            id="tier-index-overflow",
-            title="High-Value Order Bulk Tier Index Overflow",
-            exception_type="IndexError",
+            id="express-shipping-key-error",
+            title="Missing Same-Day Courier Zone Lookup",
+            exception_type="KeyError",
             target_file="pricing_engine.py",
-            vulnerability_summary="calculate_checkout() looks up a bulk discount tier by index int(total_price // 150) on a 2-element list, crashing on orders £300+.",
-            how_to_trigger="Open AETHER → add a second Studio Monitor (£480 total) → open Bag → click 'Complete Checkout'.",
+            vulnerability_summary="shipping_rates omits 'EXPRESS' and uses direct indexing shipping_rates[shipping_zone], crashing on Same-Day Courier.",
+            how_to_trigger="Open AETHER → click Bag → change Shipping Region to 'Same-Day Courier (+£35)' → click 'Complete Checkout'.",
         ),
-        '''from __future__ import annotations
-
-
-def calculate_checkout(total_price: float, item_count: int) -> dict[str, float | int]:
-    tiers = [0, 5]
-    tier_idx = int(total_price // 150)
-    bonus = tiers[tier_idx]
-    effective_total = max(0.0, total_price - bonus)
-    average_price = effective_total / item_count if item_count > 0 else 0.0
-    return {"average_price": average_price, "item_count": item_count}
-
-
-def lookup_discount(code: str) -> dict[str, int]:
-    discounts = {"SAVE10": 10, "SAVE20": 20}
-    return {"discount_percent": discounts.get(code, 0)}
-''',
+        BASE_ENGINE.replace(
+            'shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0, "EXPRESS": 35.0}\n    fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}\n\n    shipping_cost = shipping_rates.get(shipping_zone, 0.0)',
+            'shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0}\n    fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}\n\n    shipping_cost = shipping_rates[shipping_zone]',
+        ),
     ),
     (
         ChaosScenario(
-            id="promo-type-mismatch",
-            title="Legacy String Promo Rate Type Mismatch",
+            id="usd-currency-type-error",
+            title="Legacy String FX Rate Type Mismatch",
             exception_type="TypeError",
             target_file="pricing_engine.py",
-            vulnerability_summary="lookup_discount() stores SAVE10 as a string '10%' and attempts arithmetic subtraction on it, raising TypeError.",
-            how_to_trigger="Open AETHER → click Bag → click 'SAVE10' → click 'Apply'.",
+            vulnerability_summary="fx_rates stores 'USD' as a string '1.28' instead of a float, causing TypeError when multiplying grand_total_gbp.",
+            how_to_trigger="Open AETHER → change top-right currency dropdown from GBP (£) to 'USD ($)' → open Bag → click 'Complete Checkout'.",
         ),
-        '''from __future__ import annotations
-
-
-def calculate_checkout(total_price: float, item_count: int) -> dict[str, float | int]:
-    average_price = total_price / item_count if item_count > 0 else 0.0
-    return {"average_price": average_price, "item_count": item_count}
-
-
-def lookup_discount(code: str) -> dict[str, int]:
-    discounts: dict[str, object] = {"SAVE10": "10", "SAVE20": 20}
-    raw = discounts.get(code, 0)
-    pct = 100 - (100 - raw)  # type: ignore[operator]
-    return {"discount_percent": int(pct)}
-''',
+        BASE_ENGINE.replace(
+            'fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}',
+            'fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": "1.28"}  # type: ignore[dict-item]',
+        ),
     ),
     (
         ChaosScenario(
-            id="vip-legacy-value-error",
-            title="Deprecated VIP50 Token Unhandled ValueError",
+            id="gift-wrap-attribute-error",
+            title="Gift Packaging Note NoneType Attribute Crash",
+            exception_type="AttributeError",
+            target_file="pricing_engine.py",
+            vulnerability_summary="When gift_wrap is enabled, gift_note defaults to None and calling .upper() raises AttributeError.",
+            how_to_trigger="Open AETHER → click Bag → tick 'Anodized Gift Case & Care+' → click 'Complete Checkout'.",
+        ),
+        BASE_ENGINE.replace(
+            "wrap_fee = 12.0 if gift_wrap else 0.0",
+            "gift_note = None\n    wrap_fee = (12.0 + len(gift_note.upper()) * 0) if gift_wrap else 0.0  # type: ignore[union-attr]",
+        ),
+    ),
+    (
+        ChaosScenario(
+            id="student-email-value-error",
+            title="Malformed Student Email Split Unpacking Crash",
             exception_type="ValueError",
             target_file="pricing_engine.py",
-            vulnerability_summary="lookup_discount() raises an unhandled ValueError when legacy VIP50 tokens are submitted instead of degrading gracefully.",
-            how_to_trigger="Open AETHER → click Bag → click 'VIP50' → click 'Apply'.",
+            vulnerability_summary="calculate_checkout() unpacks student_email.split('@') into 2 variables even when the user types an email without '@'.",
+            how_to_trigger="Open AETHER → click Bag → type 'alex.sheffield.ac.uk' (no @ symbol) in Student Email → click 'Complete Checkout'.",
         ),
-        '''from __future__ import annotations
-
-
-def calculate_checkout(total_price: float, item_count: int) -> dict[str, float | int]:
-    average_price = total_price / item_count if item_count > 0 else 0.0
-    return {"average_price": average_price, "item_count": item_count}
-
-
-def lookup_discount(code: str) -> dict[str, int]:
-    if code == "VIP50":
-        raise ValueError("Legacy VIP50 campaign token is deprecated in v2 billing")
-    discounts = {"SAVE10": 10, "SAVE20": 20}
-    return {"discount_percent": discounts.get(code, 0)}
-''',
+        BASE_ENGINE.replace(
+            'student_discount = 0.10 if student_email.strip().endswith(".ac.uk") else 0.0',
+            'user_part, domain_part = student_email.strip().split("@") if student_email.strip() else ("", "")\n    student_discount = 0.10 if domain_part.endswith(".ac.uk") else 0.0',
+        ),
+    ),
+    (
+        ChaosScenario(
+            id="bulk-quantity-index-error",
+            title="Multi-Item Loyalty Tier List Index Overflow",
+            exception_type="IndexError",
+            target_file="pricing_engine.py",
+            vulnerability_summary="calculate_checkout() indexes a 2-item loyalty_tiers list using item_count, crashing when 2 or more items are in the bag.",
+            how_to_trigger="Open AETHER → click Bag → click '+' to make quantity 2 (or more) → click 'Complete Checkout'.",
+        ),
+        BASE_ENGINE.replace(
+            "discounted_subtotal = total_price * (1.0 - student_discount)",
+            "loyalty_tiers = [0.0, 0.02]\n    tier_bonus = loyalty_tiers[item_count]\n    discounted_subtotal = total_price * (1.0 - student_discount - tier_bonus)",
+        ),
+    ),
+    (
+        ChaosScenario(
+            id="eu-customs-zero-div",
+            title="EU Customs Duty Divisor ZeroDivisionError",
+            exception_type="ZeroDivisionError",
+            target_file="pricing_engine.py",
+            vulnerability_summary="Selecting EU shipping triggers an experimental VAT duty formula that divides by eu_vat_divisor = 0.",
+            how_to_trigger="Open AETHER → click Bag → change Shipping Region to 'Europe Express (+£15)' → click 'Complete Checkout'.",
+        ),
+        BASE_ENGINE.replace(
+            "shipping_cost = shipping_rates.get(shipping_zone, 0.0)",
+            'eu_vat_divisor = 0 if shipping_zone == "EU" else 1\n    shipping_cost = shipping_rates.get(shipping_zone, 0.0) / eu_vat_divisor',
+        ),
     ),
 ]
 
@@ -322,6 +352,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+DASHBOARD_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "dashboard"))
+
+
+@app.get("/")
+def serve_dashboard() -> FileResponse:
+    return FileResponse(os.path.join(DASHBOARD_DIR, "index.html"))
+
+
+@app.get("/watchdog.JPEG")
+def serve_logo() -> FileResponse:
+    search_dirs = [DASHBOARD_DIR, os.path.dirname(DASHBOARD_DIR)]
+    for folder in search_dirs:
+        if not os.path.isdir(folder):
+            continue
+        for fname in os.listdir(folder):
+            lower = fname.lower()
+            if lower.startswith(("watchdog", "logo")) and lower.endswith((".jpg", ".jpeg", ".png", ".webp")):
+                return FileResponse(os.path.join(folder, fname))
+    return FileResponse(os.path.join(DASHBOARD_DIR, "watchdog.JPEG"))
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
