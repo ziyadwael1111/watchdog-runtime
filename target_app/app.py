@@ -19,8 +19,22 @@ def health() -> dict[str, str]:
 
 
 @app.get("/checkout")
-def checkout(total_price: float = 100.0, item_count: int = 2) -> dict[str, float | int]:
-    return calculate_checkout(total_price, item_count)
+def checkout(
+    total_price: float = 100.0,
+    item_count: int = 2,
+    shipping_zone: str = "UK",
+    currency: str = "GBP",
+    gift_wrap: bool = False,
+    student_email: str = "",
+) -> dict[str, float | int | str]:
+    return calculate_checkout(
+        total_price=total_price,
+        item_count=item_count,
+        shipping_zone=shipping_zone,
+        currency=currency,
+        gift_wrap=gift_wrap,
+        student_email=student_email,
+    )
 
 
 @app.get("/discount")

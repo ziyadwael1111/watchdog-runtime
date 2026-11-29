@@ -94,3 +94,13 @@ def test_regression_discount_unknown() -> None:
 def test_regression_discount_keyerror() -> None:
     res = client.get("/discount?code=VZO")
     assert res.status_code == 200
+
+
+def test_regression_checkout_and_discount() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/checkout?total_price=100.0&item_count=2&shipping_zone=UK&currency=GBP&gift_wrap=false&student_email=test@ic.ac.uk")
+    assert res.status_code == 200
+    res2 = client.get("/discount?code=SAVE10")
+    assert res2.status_code == 200
