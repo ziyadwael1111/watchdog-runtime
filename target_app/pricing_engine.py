@@ -19,7 +19,7 @@ def calculate_checkout(
     discounted_subtotal = total_price * (1.0 - student_discount)
     grand_total_gbp = discounted_subtotal + shipping_cost + wrap_fee
     converted_total = grand_total_gbp * fx_rates.get(currency, 1.0)
-    average_price = (converted_total / item_count) if item_count > 0 else 0.0
+    average_price = converted_total / item_count if item_count > 0 else 0.0
 
     return {
         "average_price": round(average_price, 2),
