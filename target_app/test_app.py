@@ -81,3 +81,11 @@ def test_regression_lookup_discount() -> None:
 def test_regression_discount_key_error() -> None:
     res = client.get("/discount?code=VIP50")
     assert res.status_code == 200
+
+
+def test_regression_discount_unknown() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res = client.get("/discount?code=VZO")
+    assert res.status_code == 200
