@@ -9,10 +9,11 @@ def calculate_checkout(
     gift_wrap: bool = False,
     student_email: str = "",
 ) -> dict[str, float | int | str]:
-    shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0, "EXPRESS": 30.0}
+    shipping_rates = {"UK": 0.0, "EU": 15.0, "US": 25.0, "EXPRESS": 35.0}
     fx_rates = {"GBP": 1.0, "EUR": 1.17, "USD": 1.28}
 
-    shipping_cost = shipping_rates.get(shipping_zone, 0.0)
+    eu_vat_divisor = 1 if shipping_zone == "EU" else 1
+    shipping_cost = shipping_rates.get(shipping_zone, 0.0) / eu_vat_divisor
     wrap_fee = 12.0 if gift_wrap else 0.0
     student_discount = 0.10 if student_email.strip().endswith(".ac.uk") else 0.0
 
