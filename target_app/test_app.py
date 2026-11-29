@@ -104,3 +104,14 @@ def test_regression_checkout_and_discount() -> None:
     assert res.status_code == 200
     res2 = client.get("/discount?code=SAVE10")
     assert res2.status_code == 200
+
+
+def test_regression_discount_and_checkout() -> None:
+    from fastapi.testclient import TestClient
+    from app import app
+    client = TestClient(app)
+    res1 = client.get("/discount?code=SAVE10")
+    assert res1.status_code == 200
+    assert res1.json()["discount_percent"] == 10
+    res2 = client.get("/checkout?total_price=100&item_count=2")
+    assert res2.status_code == 200
